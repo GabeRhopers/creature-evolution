@@ -18,6 +18,8 @@ await p.click('[data-hero="raptor"]'); await p.waitForTimeout(500);
 await p.click('#btnPlay');
 await waitFor(() => { const g = window.game.scene.getScene('Game'); return !!g.player && !g.menuMode; }, 30000);
 await G(() => { const g = window.game.scene.getScene('Game'); g.gates.openAll(); g.player.invulnTimer = 1e9; g.creatures.forEach((c) => { if (c.brain) c.fish.setPosition(c.fish.x + 30000, 3000); }); });
+// A slow runner may catch it a frame before it settles on the sand.
+await waitFor(() => window.game.scene.getScene('Game').landState === 'land', 8000);
 const st = await G(() => { const g = window.game.scene.getScene('Game'), pl = g.player, i = g.terrain.islands.islandAt(pl.x); return { sp: pl.species.id, tex: pl.texture.key, land: g.landState, shape: i?.shape, feet: pl.y + pl.arcadeBody.halfHeight * 0.85, top: g.landTopAt(pl.x), breath: g.breath }; });
 ok(st.sp === 'raptor' && st.land === 'land' && st.shape === 'home' && Math.abs(st.feet - st.top) < 1, `a raptor run starts standing on the Home Island ${JSON.stringify(st)}`);
 ok(/raptor/.test(st.tex), `it wears Mike's drawing (${st.tex})`);

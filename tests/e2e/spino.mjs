@@ -28,7 +28,7 @@ let s=await S();
 ok(s.species==='spino' && s.stage==='hatchling' && s.tex==='stage_spino_hatchling' && s.ability==='LUNGE', 'a Spino run starts as a hatchling with LUNGE: '+JSON.stringify(s));
 // Keep it "just hurt" while waiting: a slow machine can step past the short hurt window between two checks.
 await G(()=>{const pl=window.game.scene.getScene('Game').player; pl.sinceHurt=0;});
-ok(await waitFor(()=>{const pl=window.game.scene.getScene('Game').player; const shown=pl.frame.name===pl.skinFrames?.damage; pl.sinceHurt=0; return shown;}, 3000), 'it flashes its hurt frame when hit');
+ok(await waitFor(()=>{const pl=window.game.scene.getScene('Game').player; const shown=pl.frame.name===pl.skinFrames?.damage; pl.sinceHurt=0; pl.jaw=null; pl.biteAnim=0; return shown;}, 3000), 'it flashes its hurt frame when hit');
 await G(()=>{const pl=window.game.scene.getScene('Game').player; pl.sinceHurt=9; pl.playCelebrate();});
 ok(await waitFor(()=>{const pl=window.game.scene.getScene('Game').player; return (pl.skinFrames?.celebrate ?? []).includes(pl.frame.name);}, 3000), 'and roars with its jaws open (the cheer)');
 
