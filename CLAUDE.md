@@ -127,7 +127,8 @@ per `blocksPerCritter` blocks, at most `maxPerSpan`), pause and wander, and run 
 Out of the water, EAT's snap (`snapBite`) eats the nearest one in reach (`landLife.biteAt`): XP = `xpShare` of a level via `gainXp`,
 popup with its name, it comes back after `respawnSeconds` out of sight. Air spots (`airSpots`: one every `air.spacing` px at depths
 stepping through `depthMin`-`depthMax`, moved out of rock) puff bubbles and, for land heroes only, are drawn as a big bubble; a land
-hero inside one (`air.radius`) refills its breath at `air.refillPerSecond` ("Air!"). E2E: `raptor.mjs`, `land_life.mjs`; unit:
+hero inside one (`air.radius`) refills its breath at `air.refillPerSecond` ("Air!"). **Touch D-pad for land heroes (Nov 30, `Joystick.dpad`, set by `HudScene` from `GameScene.landHero`)**: instead of the floating stick, a fixed retro cross of arrows bottom-left; a thumb anywhere on the left half points from its center, snapped to the 8 arrows at full strength (a unit direction), so walking is steady and up jumps; the pressed arrows light up. The help line and the coach say walk/jump. E2E: `raptor_touch.mjs`.
+E2E: `raptor.mjs`, `land_life.mjs`; unit:
 `tests/landLife.test.ts`.
 Abilities: croc Shell Guard / Lunge / Death Roll; Elder Croc Lunge / Death Roll / Crushing Bite (armor 0.3, slower); Mosa Dart / Tail Slam / Crushing Bite;
 White Shark Dart / Lunge / Feeding Frenzy (a short bite and speed boost on top of the perks); Elder Shark Lunge / Crushing Bite /
