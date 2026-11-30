@@ -17,11 +17,11 @@ await p.click('#btnPlay');
 await waitFor(() => { const g = window.game.scene.getScene('Game'); return g.player && !g.menuMode; });
 await G(() => { const g = window.game.scene.getScene('Game'); g.creatures.forEach((c) => { if (c.brain) c.fish.setPosition(c.fish.x > 3000 ? c.fish.x : 3500, 2000); }); });
 
-const isl = await G(() => { const g = window.game.scene.getScene('Game'); const i = g.terrain.cfg.islands.find((x) => (x.style ?? 'sand') === 'sand'); return { x: i.x, w: i.width, top: g.landTopAt(i.x), surface: g.terrain.surfaceY }; });
+const isl = await G(() => { const g = window.game.scene.getScene('Game'); const i = g.terrain.islands.list.find((x) => x.style === 'sand' && x.shape === 'small'); const mid = i.left + i.width / 2; return { x: mid, left: i.left, w: i.width, top: g.landTopAt(mid), surface: g.terrain.surfaceY }; });
 ok(isl.top !== null && isl.top < isl.surface, `you can stand on top of an island (top ${Math.round(isl.top)} above the surface ${isl.surface})`);
 
 // Leap: just beside the island, moving fast up and toward it.
-await G((isl) => { const g = window.game.scene.getScene('Game'); const pl = g.player; pl.setPosition(isl.x - isl.w / 2 - 70, isl.surface + 24); pl.body.setVelocity(320, -520); pl.isSprinting = true; g.checkLeap(); }, isl);
+await G((isl) => { const g = window.game.scene.getScene('Game'); const pl = g.player; pl.setPosition(isl.left - 70, isl.surface + 24); pl.body.setVelocity(320, -520); pl.isSprinting = true; g.checkLeap(); }, isl);
 ok(await G(() => window.game.scene.getScene('Game').landState === 'air'), 'sprinting up through the surface leaps out of the water');
 ok(await waitFor(() => window.game.scene.getScene('Game').landState !== 'air', undefined, 20000), 'the leap comes down');
 const st = await G(() => window.game.scene.getScene('Game').landState);
@@ -41,7 +41,7 @@ await p.keyboard.up('ArrowRight');
 ok(await waitFor(() => window.game.scene.getScene('Game').dryTime === 0, undefined, 10000), 'the water soaks you again');
 
 // Drying out can kill.
-await G((isl) => { const g = window.game.scene.getScene('Game'); g.landState = 'land'; g.player.setPosition(isl.x, isl.top - 20); g.dryTime = 999; g.player.hp = 1; }, isl);
+await G((isl) => { const g = window.game.scene.getScene('Game'); g.landState = 'land'; g.player.setPosition(isl.x, isl.top - g.player.arcadeBody.halfHeight * 0.85); g.dryTime = 999; g.player.hp = 1; }, isl);
 ok(await waitFor(() => window.game.scene.getScene('Game').dead), 'you can dry out completely');
 ok(await waitFor(() => window.game.scene.getScene('Hud').deathTitle.text.includes('dried out')), 'the death screen says you dried out');
 ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));

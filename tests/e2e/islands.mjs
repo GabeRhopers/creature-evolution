@@ -1,5 +1,6 @@
-// Islands rebuilt (Nov 27): the land you stand on is exactly the land that is drawn (every style, mangroves included), and
-// islands are solid from the side while in the air: a leap at an iceberg stops against it instead of flying through the peak.
+// Islands built from blocks (Nov 30): every island is drawn, block tops are where you stand, walls are walls on land
+// (walking into a step one block higher stops you; a hop gets you up), and underwater a swimmer pushing up along an
+// island's side or underside is never lifted up onto it.
 import { chromium } from 'playwright-core';
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 800 } });
@@ -12,68 +13,64 @@ const waitFor = async (fn, ms, arg) => { for (let t = 0; t < ms; t += 100) { if 
 await p.goto('http://localhost:4173/'); await G(() => localStorage.clear()); await p.reload();
 await waitFor(() => document.getElementById('home')?.classList.contains('open'), 60000);
 await p.click('#btnPlay');
-await waitFor(() => { const g = window.game.scene.getScene('Game'); return !g.menuMode && !!g.player && !!g.islandLand; }, 30000);
-await G(() => { const g = window.game.scene.getScene('Game'); g.gates.openAll(); g.creatures.forEach((c) => { if (c.brain) c.fish.setPosition(c.fish.x, 2600); }); });
+await waitFor(() => { const g = window.game.scene.getScene('Game'); return !g.menuMode && !!g.player; }, 30000);
+await G(() => { const g = window.game.scene.getScene('Game'); g.gates.openAll(); g.player.invulnTimer = 1e9; g.creatures.forEach((c) => { if (c.brain) c.fish.setPosition(c.fish.x + 30000, 3000); }); });
 
-// 1. The drawn top of every island is where its land is: the top solid row is painted in every land column, for every style.
+// 1. Every island is drawn where its blocks are.
 const drawn = await G(() => {
   const g = window.game.scene.getScene('Game');
-  const out = {};
-  for (const pr of g.islandLand.profiles) {
-    if (out[pr.style] && out[pr.style].checked > 200) continue;
-    const key = `w_island_${pr.index}`;
-    const o = out[pr.style] ?? (out[pr.style] = { checked: 0, missing: 0 });
-    for (let c = 0; c < pr.cols; c++) {
-      const h = pr.land[c];
-      if (h <= 0) continue;
-      const px = g.textures.getPixel(c, pr.aboveRows - h, key);
-      o.checked++;
-      if (!px || px.alpha < 200) o.missing++;
-    }
-  }
-  return out;
+  const imgs = g.children.list.filter((o) => o.texture?.key?.startsWith('w_island_'));
+  return g.terrain.islands.list.every((i) => imgs.some((o) => o.texture.key === `w_island_${i.index}` && Math.abs(o.x - i.left) < 1 && o.texture.getSourceImage().width === i.cols * 8));
 });
-for (const style of ['sand', 'mangrove', 'iceberg', 'volcano', 'cave'])
-  ok(drawn[style] && drawn[style].checked > 0 && drawn[style].missing === 0, `${style}: the top you stand on is drawn in every column (${JSON.stringify(drawn[style])})`);
+ok(drawn, 'every island is drawn exactly over its blocks');
 
-// 2. Leap onto a mangrove: you land on its mud bank, exactly on the drawn top.
-const mang = await G(() => {
-  const g = window.game.scene.getScene('Game'), pl = g.player, pr = g.islandLand.profiles.find((x) => x.style === 'mangrove');
-  pl.setPosition(pr.x - (pr.cols * 4) * 0.25, g.terrain.surfaceY - 60);
-  g.landState = 'air';
-  pl.arcadeBody.setVelocity(60, 0);
-  return { x: pr.x };
+// 2. On land: the home island steps up one block; walking into the step stops you, a hop gets you up.
+const H = await G(() => {
+  const g = window.game.scene.getScene('Game'), i = g.terrain.islands.list.find((x) => x.shape === 'home');
+  const T = 32;
+  // The first column whose top is higher than the column before it.
+  let step = 1;
+  while (g.landTopAt(i.left + step * T + 16) === g.landTopAt(i.left + (step - 1) * T + 16)) step++;
+  return { left: i.left, low: g.landTopAt(i.left + 16), high: g.landTopAt(i.left + step * T + 16), wallX: i.left + step * T, startX: i.left + 20 };
 });
-ok(await waitFor(() => window.game.scene.getScene('Game').landState !== 'air', 20000), 'the leap comes down');
-const stand = await G(() => { const g = window.game.scene.getScene('Game'), pl = g.player, top = g.landTopAt(pl.x); return { st: g.landState, feet: pl.y + pl.arcadeBody.halfHeight * 0.85, top }; });
-ok(stand.st === 'land' && stand.top !== null && Math.abs(stand.feet - stand.top) < 1.5, `on a mangrove you stand on the mud bank, on the drawn top (${JSON.stringify(stand)})`);
-// Walk off: back in the water.
-await G(() => { const g = window.game.scene.getScene('Game'); g.dryTime = 0; });
+ok(H.high === H.low - 32, `the home island steps up one block (${H.low} -> ${H.high})`);
+await G((H) => { const g = window.game.scene.getScene('Game'), pl = g.player; g.landState = 'land'; g.dryTime = -1e9; pl.arcadeBody.reset(H.startX, H.low - pl.arcadeBody.halfHeight * 0.85); pl.arcadeBody.setVelocity(0, 0); g.cameras.main.centerOn(H.startX, H.low); }, H);
 await p.keyboard.down('ArrowRight');
-ok(await waitFor(() => window.game.scene.getScene('Game').landState === 'water', 40000), 'walking off the bank splashes back in');
-await p.keyboard.up('ArrowRight');
-
-// 3. An iceberg is a wall from the side: a leap into its peak stops against it (never past the middle below the top).
-const ice = await G(() => {
-  const g = window.game.scene.getScene('Game'), pr = g.islandLand.profiles.find((x) => x.style === 'iceberg');
-  const peakTop = g.landTopAt(pr.x);
-  return { x: pr.x, left: pr.left, peakTop, surface: g.terrain.surfaceY };
-});
-const through = await G((ice) => new Promise((res) => {
+// Walk until the hero stops moving (at the wall) or a long while passes.
+const walk = await G((H) => new Promise((res) => {
   const g = window.game.scene.getScene('Game'), pl = g.player;
-  // In the air to the left of the iceberg, level with the middle of its height, flying right fast.
-  pl.setPosition(ice.left - 30, (ice.peakTop + ice.surface) / 2 - 10);
-  g.landState = 'air';
-  pl.arcadeBody.setVelocity(700, -60);
-  let maxX = -Infinity, n = 0;
+  let last = pl.x, still = 0, n = 0, maxX = pl.x, minFeet = Infinity;
   const tick = () => {
-    if (g.landState === 'air' && pl.y < ice.peakTop + 4) maxX = Math.max(maxX, pl.x);
-    if (g.landState === 'air' && pl.y >= ice.peakTop + 4) maxX = Math.max(maxX, pl.x);
-    if (g.landState !== 'air' || n++ > 240) res({ maxX, end: g.landState, x: pl.x }); else requestAnimationFrame(tick);
+    maxX = Math.max(maxX, pl.x);
+    minFeet = Math.min(minFeet, pl.y + pl.arcadeBody.halfHeight * 0.85);
+    still = Math.abs(pl.x - last) < 0.01 ? still + 1 : 0;
+    last = pl.x;
+    if (still > 20 || n++ > 2000) { g.events.off('postupdate', tick); res({ maxX, minFeet, st: g.landState }); }
   };
-  tick();
-}), ice);
-ok(through.maxX < ice.x, `a leap into an iceberg stops against its side (got to x ${Math.round(through.maxX)}, peak at ${Math.round(ice.x)})`);
+  g.events.on('postupdate', tick);
+}), H);
+await p.keyboard.up('ArrowRight');
+ok(walk.st === 'land' && walk.maxX < H.wallX && walk.minFeet >= H.low - 0.5, `walking into a step one block high stops you: no climbing (got to ${Math.round(walk.maxX)}, wall at ${H.wallX}; feet never above ${H.low})`);
+await p.keyboard.down('ArrowRight'); await p.keyboard.down('ArrowUp'); await p.keyboard.down('Shift');
+ok(await waitFor((H) => { const g = window.game.scene.getScene('Game'); return g.landState === 'land' && Math.abs(g.player.y + g.player.arcadeBody.halfHeight * 0.85 - H.high) < 1; }, 30000, H), 'sprint + up hops onto the higher block');
+await p.keyboard.up('Shift'); await p.keyboard.up('ArrowUp'); await p.keyboard.up('ArrowRight');
+
+// 3. Swimming up into an island's side (holding right and up, no sprint) never lifts you onto it.
+await G(() => { const g = window.game.scene.getScene('Game'), pl = g.player, i = g.terrain.islands.list.find((x) => x.shape === 'medium'); g.landState = 'water'; g.dryTime = 0; pl.arcadeBody.reset(i.left - 120, g.terrain.surfaceY + 150); pl.arcadeBody.setVelocity(0, 0); });
+await p.keyboard.down('ArrowRight'); await p.keyboard.down('ArrowUp');
+const side = await G(() => new Promise((res) => {
+  const g = window.game.scene.getScene('Game'), pl = g.player, i = g.terrain.islands.list.find((x) => x.shape === 'medium');
+  let n = 0, maxX = -Infinity, out = 0, atWall = 0;
+  const tick = () => {
+    maxX = Math.max(maxX, pl.x);
+    if (g.landState !== 'water') out++;
+    if (pl.x > i.left - 30) atWall++;
+    if (n++ > 300) { g.events.off('postupdate', tick); res({ maxX, out, atWall, wall: i.left }); }
+  };
+  g.events.on('postupdate', tick);
+}));
+await p.keyboard.up('ArrowUp'); await p.keyboard.up('ArrowRight');
+ok(side.atWall > 0 && side.out === 0 && side.maxX < side.wall, `swimming up into an island's side, you stay in the water beside it (x ${Math.round(side.maxX)}, wall ${side.wall}; frames out of the water: ${side.out})`);
 
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
 await b.close();

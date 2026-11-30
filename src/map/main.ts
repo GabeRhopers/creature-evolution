@@ -129,10 +129,11 @@ function paint(): void {
     g.fillStyle = GROUND[M.terrain.kindAt(x)] ?? GROUND.sand;
     g.fillRect(px, ground, step, bed - ground + 4);
     const c = M.terrain.ceilAt(x);
-    if (isFinite(c)) {
+    const top = M.terrain.islands.topAt(x);
+    if (isFinite(c) && top !== null) {
       const isl = islandAt(x);
       g.fillStyle = ISLAND[isl?.style ?? 'sand'] ?? ISLAND.sand;
-      g.fillRect(px, surf - 6, step, sy(c) - surf + 6);
+      g.fillRect(px, sy(top), step, sy(c) - sy(top));
     }
   }
   // Depth bands and how deep each stage can swim.
@@ -255,11 +256,7 @@ function label(text: string, x: number, y: number, color: string, bold: boolean)
 }
 
 function islandAt(x: number) {
-  const wx = wrap(x);
-  return M.b.terrain.islands.find((i) => {
-    const d = Math.abs(wx - i.x) % W;
-    return Math.min(d, W - d) < i.width / 2;
-  });
+  return M.terrain.islands.islandAt(x);
 }
 
 // ---------------------------------------------------------------- picking and details
@@ -312,7 +309,7 @@ function showThing(t: Thing): void {
   const r = regionAt(M, t.x);
   const groundDepth = depthShare(M, M.terrain.groundAt(t.x));
   const rows: string[] = [`${esc(r.name)} · x ${Math.round(t.x).toLocaleString()}`];
-  if (t.kind === 'island') rows.push(`${Math.round(t.width).toLocaleString()} px wide · reaches ${Math.round(t.size ?? 0)} px below the surface`);
+  if (t.kind === 'island') rows.push(`Shape “${t.shape}” · ${Math.round(t.width).toLocaleString()} px wide · reaches ${Math.round(t.size ?? 0)} px below the surface`);
   if (t.kind === 'seamount') rows.push(`${Math.round(t.width).toLocaleString()} px wide · its top is ${pct(t.size ?? 0)} of the way down · ${reach(t.size ?? 1)}`);
   if (t.kind === 'ridge') rows.push(`${Math.round(t.width).toLocaleString()} px wide · ${Math.round(t.size ?? 0)} px tall`);
   if (t.kind === 'scenery' || t.kind === 'cave') rows.push(`On the seabed ${pct(groundDepth)} of the way down · ${reach(groundDepth)}`);
@@ -339,10 +336,6 @@ interface Slider { k: 'width' | 'size' | 'scale'; name: string; min: number; max
 function sliders(t: Thing): Slider[] {
   const px = (v: number) => `${Math.round(v).toLocaleString()} px`;
   const i = +t.id.split(':')[1];
-  if (t.kind === 'island') return [
-    { k: 'width', name: 'Width', min: LIMITS.island.width[0], max: LIMITS.island.width[1], step: 10, value: t.width, show: px },
-    { k: 'size', name: 'Reaches below the surface', min: LIMITS.island.size[0], max: LIMITS.island.size[1], step: 5, value: t.size ?? 200, show: px },
-  ];
   if (t.kind === 'seamount') return [
     { k: 'width', name: 'Width', min: LIMITS.seamount.width[0], max: LIMITS.seamount.width[1], step: 10, value: t.width, show: px },
     { k: 'size', name: 'Top (how far down)', min: LIMITS.seamount.size[0], max: LIMITS.seamount.size[1], step: 0.01, value: t.size ?? 0.5, show: (v) => `${pct(v)} down` },
@@ -358,7 +351,9 @@ function sliders(t: Thing): Slider[] {
 }
 function editControls(t: Thing): string {
   if (!editable(t.kind)) return `<div class="edit"><div class="row">${t.kind === 'gate' ? 'Gates stay on the region borders. Moving them comes with region editing (Phase 4).' : 'The start stays in the middle of the Coral Sea.'}</div></div>`;
-  const style = t.kind === 'island' ? `<label class="field">Look <select data-style>${ISLAND_STYLES.map((s) => `<option value="${s}" ${(M.b.terrain.islands[+t.id.split(':')[1]]?.style ?? 'sand') === s ? 'selected' : ''}>${cap(s)}</option>`).join('')}</select></label>` : '';
+  const shapes = Object.keys((M.b.terrain as unknown as { islandShapes?: Record<string, unknown> }).islandShapes ?? {});
+  const shapeMenu = t.kind === 'island' ? `<label class="field">Shape <select data-shape>${shapes.map((n) => `<option value="${n}" ${t.shape === n ? 'selected' : ''}>${esc(cap(n))}</option>`).join('')}</select></label>` : '';
+  const style = t.kind === 'island' ? `${shapeMenu}<label class="field">Look <select data-style>${ISLAND_STYLES.map((s) => `<option value="${s}" ${(M.b.terrain.islands[+t.id.split(':')[1]]?.style ?? 'sand') === s ? 'selected' : ''}>${cap(s)}</option>`).join('')}</select></label>` : '';
   return `<div class="edit">${sliders(t).map((s) => `<label class="field">${s.name} <b data-show="${s.k}">${s.show(s.value)}</b><input type="range" data-k="${s.k}" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.value}"></label>`).join('')}${style}
     <div class="row">Drag it on the map to move it.</div>
     <div class="actions">${t.kind === 'cave' ? '' : '<button id="btnDelete" class="bad">Delete</button>'}</div></div>`;
@@ -385,6 +380,8 @@ function bindEditControls(t: Thing): void {
   });
   const sel = document.querySelector<HTMLSelectElement>('#info select[data-style]');
   if (sel) sel.onchange = () => edit(() => resizeThing(L, t.id, { style: sel.value }));
+  const shp = document.querySelector<HTMLSelectElement>('#info select[data-shape]');
+  if (shp) shp.onchange = () => edit(() => resizeThing(L, t.id, { shape: shp.value }));
   const del = document.getElementById('btnDelete');
   if (del) del.onclick = () => deleteSelected();
 }

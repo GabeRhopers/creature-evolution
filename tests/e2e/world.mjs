@@ -57,7 +57,7 @@ ok(await waitFor(() => window.__banners.includes('Frozen Sea'), undefined, 8000)
 // The Volcanic Rift: banner, volcano islands, glowing vents.
 await G(() => { const g = window.game.scene.getScene('Game'); g.player.setPosition(57500, 600); g.player.body.velocity.set(0, 0); g.cameras.main.centerOn(57500, 600); });
 ok(await waitFor(() => window.__banners.includes('Volcanic Rift'), undefined, 10000), 'the Volcanic Rift banner shows');
-ok(await G(() => { const g = window.game.scene.getScene('Game'); return g.terrain.cfg.islands.some((i) => i.style === 'volcano' && g.textures.exists('w_island_' + g.terrain.cfg.islands.indexOf(i))); }), 'volcano islands are drawn');
+ok(await G(() => { const g = window.game.scene.getScene('Game'); return g.terrain.islands.list.some((i) => i.style === 'volcano' && g.textures.exists('w_island_' + i.index)); }), 'volcano islands are drawn');
 await G(() => { const g = window.game.scene.getScene('Game'); g.player.setPosition(57100, g.seabedTop - 200); g.cameras.main.centerOn(57100, g.seabedTop - 200); });
 ok(await waitFor(() => window.game.scene.getScene('Light').glows.some((d) => d.visible && d.tintTopLeft === 0xf77622), undefined, 8000), 'hot vents glow');
 
