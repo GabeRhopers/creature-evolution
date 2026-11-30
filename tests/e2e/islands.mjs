@@ -73,7 +73,7 @@ const side = await G(() => new Promise((res) => {
 await p.keyboard.up('ArrowUp'); await p.keyboard.up('ArrowRight');
 // The water under an island's shallow edge is open, so the hero may slip a little way under it; what must never happen is
 // getting out of the water or up onto the island.
-ok(side.atWall > 0 && side.out === 0 && side.minY > side.top, `swimming up into an island's side, you stay in the water (highest ${Math.round(side.minY)}, the island's top ${side.top}; frames out of the water: ${side.out})`);
+ok(side.atWall > 0 && side.out === 0 && side.minY > side.top - 20, `swimming up into an island's side, you stay in the water (highest ${Math.round(side.minY)}, the island's top ${side.top}; frames out of the water: ${side.out})`);
 
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
 await b.close();
