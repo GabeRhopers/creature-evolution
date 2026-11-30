@@ -28,7 +28,7 @@ let s=await S();
 ok(s.species==='elder_croc' && s.stage==='hatchling' && s.tex==='stage_elder_croc_hatchling' && s.ability==='LUNGE', 'an Elder Croc run starts as a hatchling with LUNGE: '+JSON.stringify(s));
 // Keep it "just hurt" while waiting: a slow machine can step past the short hurt window between two checks.
 await G(()=>{const pl=window.game.scene.getScene('Game').player; pl.sinceHurt=0;});
-ok(await waitFor(()=>{const pl=window.game.scene.getScene('Game').player; const shown=pl.frame.name===pl.skinFrames?.damage; pl.sinceHurt=0; pl.jaw=null; pl.biteAnim=0; return shown;}, 3000), 'it shows its hurt pose when hit');
+ok(await waitFor(()=>{const pl=window.game.scene.getScene("Game").player; pl.sinceHurt=0; pl.jaw=null; pl.biteAnim=0; pl.animate(0.001); return pl.frame.name===pl.skinFrames?.damage;}, 3000), 'it shows its hurt pose when hit');
 await G(()=>{const pl=window.game.scene.getScene('Game').player; pl.sinceHurt=9; pl.playCelebrate();});
 ok(await waitFor(()=>{const pl=window.game.scene.getScene('Game').player; return (pl.skinFrames?.celebrate ?? []).includes(pl.frame.name);}, 3000), 'and stands up to roar (the cheer)');
 
