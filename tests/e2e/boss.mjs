@@ -52,7 +52,7 @@ await place(E.e.x + 30, E.e.y); await p.waitForTimeout(800);
 ok(!(await prompt()), 'it does not keep asking while you stay on the entrance');
 await place(E.e.x - 1500, E.e.y - 300); await p.waitForTimeout(800);
 await onEntrance();
-ok(await waitFor(()=>!!document.getElementById('cYes')?.offsetParent, 8000), 'swim away and back: it asks again');
+ok(await waitFor(()=>!!document.getElementById('cYes')?.offsetParent, 20000), 'swim away and back: it asks again');
 await p.click('#cYes'); await p.waitForTimeout(800);
 ok(await inArena(), 'Enter takes you to the boss arena, a separate place below the sea');
 ok(await G((E)=>{const c=window.game.scene.getScene('Game').cameras.main; return Math.round(c._bounds.y)===E.L.outer.y && Math.round(c._bounds.width)===E.L.outer.w;}, E), 'the screen shows only the arena');

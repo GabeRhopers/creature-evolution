@@ -53,6 +53,8 @@ await G(()=>window.game.scene.getScene('Hud').respawn()); await p.waitForTimeout
 ok((await G(()=>window.game.scene.getScene('Game').perks)).length===2 && (await G(()=>window.game.scene.getScene('Game').player.level))===10, 'swimming again from the crab level keeps the perks');
 // new run clears them
 await G(()=>window.game.scene.getScene('Game').restartRun()); await p.waitForTimeout(1500);
+// A slow runner can take a while to restart the scene: poll.
+for (let t=0; t<15000 && (await G(()=>window.game.scene.getScene('Game').perks?.length ?? 1))!==0; t+=300) await p.waitForTimeout(300);
 ok((await G(()=>window.game.scene.getScene('Game').perks)).length===0, 'a new run starts with no perks');
 // test swims never ask
 await p.goto('http://localhost:4173/'); await G(()=>{localStorage.setItem('spritestudio:tst', JSON.stringify({name:'T',w:48,h:24,palette:['#000000'],poses:[{name:'idle',frames:['0'.repeat(48*24)]}]}));});

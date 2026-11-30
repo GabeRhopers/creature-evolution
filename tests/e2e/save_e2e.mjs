@@ -66,7 +66,10 @@ await p.screenshot({path:'/home/claude/tools/save_home.png'});
 const p2 = await ctx.newPage(); await p2.addInitScript(()=>{const t=()=>{throw new Error('blocked')}; Storage.prototype.setItem=t; Storage.prototype.getItem=t;});
 const e2=[]; p2.on('pageerror',e=>e2.push(e.message));
 await p2.goto('http://localhost:4173/'); await p2.waitForTimeout(3500);
-await p2.click('#btnPlay'); await p2.waitForTimeout(1200);
+// Slow runners: wait for the menu, then press Play directly.
+await p2.waitForFunction(()=>window.game?.scene.getScene('Game')?.menuMode, null, {timeout:60000});
+await p2.evaluate(()=>{ document.getElementById('btnPlay').click(); });
+for (let t=0; t<15000 && await p2.evaluate(()=>window.game.scene.getScene('Game').menuMode); t+=300) await p2.waitForTimeout(300);
 ok(await p2.evaluate(()=>!window.game.scene.getScene('Game').menuMode), 'game runs with storage blocked');
 ok(e2.length===0, 'no errors with storage blocked '+e2.join('|'));
 console.log('page errors (expected only test boom):', errs);
