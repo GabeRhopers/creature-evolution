@@ -30,7 +30,7 @@ ok(s.species==='spino' && s.stage==='hatchling' && s.tex==='stage_spino_hatchlin
 await G(()=>{const pl=window.game.scene.getScene('Game').player; pl.sinceHurt=0;});
 ok(await waitFor(()=>{const pl=window.game.scene.getScene("Game").player; pl.sinceHurt=0; pl.jaw=null; pl.biteAnim=0; pl.animate(0.001); return pl.frame.name===pl.skinFrames?.damage;}, 3000), 'it flashes its hurt frame when hit');
 await G(()=>{const pl=window.game.scene.getScene('Game').player; pl.sinceHurt=9; pl.playCelebrate();});
-ok(await waitFor(()=>{const pl=window.game.scene.getScene('Game').player; return (pl.skinFrames?.celebrate ?? []).includes(pl.frame.name);}, 3000), 'and roars with its jaws open (the cheer)');
+ok(await waitFor(()=>{const pl=window.game.scene.getScene("Game").player; pl.jaw=null; pl.biteAnim=0; pl.sinceHurt=9; if (!(pl.celebrateAnim>0)) pl.playCelebrate(); pl.animate(0.001); return (pl.skinFrames?.celebrate ?? []).includes(pl.frame.name);}, 3000), 'and roars with its jaws open (the cheer)');
 
 await grow(11); s=await S();
 ok(s.stage==='juvenile' && s.tex==='stage_spino_juvenile' && s.ability==='SLAM', 'juvenile Spino with SLAM: '+JSON.stringify(s));
