@@ -60,18 +60,20 @@ await G(() => { const g = window.game.scene.getScene('Game'), pl = g.player, i =
 await p.keyboard.down('ArrowRight'); await p.keyboard.down('ArrowUp');
 const side = await G(() => new Promise((res) => {
   const g = window.game.scene.getScene('Game'), pl = g.player, i = g.terrain.islands.list.find((x) => x.shape === 'medium');
-  let n = 0, maxX = -Infinity, out = 0, atWall = 0;
+  let n = 0, maxX = -Infinity, minY = Infinity, out = 0, atWall = 0;
   const tick = () => {
     maxX = Math.max(maxX, pl.x);
+    minY = Math.min(minY, pl.y);
     if (g.landState !== 'water') out++;
     if (pl.x > i.left - 30) atWall++;
-    if (n++ > 300) { g.events.off('postupdate', tick); res({ maxX, out, atWall, wall: i.left }); }
+    if (n++ > 300) { g.events.off('postupdate', tick); res({ maxX, minY, out, atWall, wall: i.left, top: g.landTopAt(i.left + 16) }); }
   };
   g.events.on('postupdate', tick);
 }));
 await p.keyboard.up('ArrowUp'); await p.keyboard.up('ArrowRight');
-// (Sampled after the physics step, before the next push-out: on a slow machine one frame can be a little inside.)
-ok(side.atWall > 0 && side.out === 0 && side.maxX < side.wall + 64, `swimming up into an island's side, you stay in the water beside it (x ${Math.round(side.maxX)}, wall ${side.wall}; frames out of the water: ${side.out})`);
+// The water under an island's shallow edge is open, so the hero may slip a little way under it; what must never happen is
+// getting out of the water or up onto the island.
+ok(side.atWall > 0 && side.out === 0 && side.minY > side.top, `swimming up into an island's side, you stay in the water (highest ${Math.round(side.minY)}, the island's top ${side.top}; frames out of the water: ${side.out})`);
 
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
 await b.close();
