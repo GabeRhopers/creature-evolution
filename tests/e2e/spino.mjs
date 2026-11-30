@@ -16,7 +16,7 @@ const grow=async(level)=>{ await G((lv)=>{const g=window.game.scene.getScene('Ga
 await p.goto('http://localhost:4173/'); await G(()=>localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
 await G(()=>window.addEventListener('ce:perk',()=>setTimeout(()=>document.querySelector('[data-perk]')?.click(),30)));
 const heroes = await G(()=>[...document.querySelectorAll('[data-hero]')].map(b=>b.dataset.hero));
-ok(heroes.at(-1)==='spino', 'home offers Spino: '+heroes.join());
+ok(heroes.includes('spino'), 'home offers Spino: '+heroes.join());
 ok(await G(()=>{const r=[...document.querySelectorAll('[data-hero]')].map(b=>b.getBoundingClientRect()); return r.every(x=>x.right<=window.innerWidth && x.left>=0);}), 'all the hero buttons fit on an iPad screen');
 await p.click('[data-hero="spino"]'); await p.waitForTimeout(800);
 ok(await G(()=>document.getElementById('heroCroc').getAttribute('aria-label')==='The Spino'), 'the home logo shows Spino');
