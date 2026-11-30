@@ -27,7 +27,7 @@ await p.reload();
 await waitFor(() => window.game?.scene.getScene('Game')?.player && document.getElementById('home').classList.contains('open'));
 
 // 1. the link under the hero picker
-await p.click('[data-hero="fang"]');
+await G(()=>{ if(!document.getElementById('creatures').classList.contains('open')) document.getElementById('btnCreature').click(); }); await p.click('[data-hero="fang"]');
 await waitFor(() => !!document.querySelector('#lookPick a.new'));
 const href = await p.getAttribute('#lookPick a.new', 'href');
 ok(/newskin=fang$/.test(href), 'the home screen links to a new Fang skin: ' + href);
@@ -88,7 +88,7 @@ ok(mosaIds.length === 3 && mosaIds.every((i) => /-d-(hatchling|juvenile|adult)$/
 // 5. pick the skin on the home screen and swim with it
 await p.goto(base);
 await waitFor(() => window.game?.scene.getScene('Game')?.player && document.getElementById('home').classList.contains('open'));
-await p.click('[data-hero="fang"]');
+await G(()=>{ if(!document.getElementById('creatures').classList.contains('open')) document.getElementById('btnCreature').click(); }); await p.click('[data-hero="fang"]');
 await waitFor(() => document.querySelectorAll('#lookPick [data-look]').length === 3);
 const chips = await G(() => [...document.querySelectorAll('#lookPick [data-look]')].map((x) => x.textContent));
 ok(JSON.stringify(chips) === JSON.stringify(['Original', 'Mike Fang', 'Mike Fang (Golden)']), 'Fang lists its skins: ' + chips.join(', '));

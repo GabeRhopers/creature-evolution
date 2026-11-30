@@ -202,5 +202,20 @@
       10
     ],
     "notes": "The Fisher Ape (an enemy in a rowboat, Nov 27): a standing monkey with a fishing rod, from Rhopers' sheet, converted by tools/fisher/convert_fisher.py. Feet on the bottom line, face in column 21, rod up on the right. Poses: idle, move (walk), attack (cast, hook), damage (hook), celebrate (catch, celebration)."
+  },
+  "raptor": {
+    "extends": "default",
+    "name": "Drifter Raptor",
+    "canvas": [
+      112,
+      64
+    ],
+    "bodyRadius": 14,
+    "mouth": [
+      96,
+      26
+    ],
+    "pixelScale": 2,
+    "notes": "The seventh playable hero and the first land hero: Mike's red feathered raptor with teal feathers and a grey beak, from three sheets (idle, walk, bite; 4 frames each, facing left), converted by tools/raptor/convert_raptor.py with the Sprite Studio skin engine. Long tail and a tall crest; the snout stays put in the walk and bite frames."
   }
 }

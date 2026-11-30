@@ -2481,6 +2481,48 @@
           }
         }
       }
+    },
+    "raptor": {
+      "name": "Drifter Raptor",
+      "blurb": "A feathered hunter of the islands. Runs and jumps on land, but can only hold its breath for a while at sea. Lunge, Feeding Frenzy, Crushing Bite.",
+      "land": {
+        "_comment": "A land hero: starts on Home Island, walks (walkSpeed, x sprint multiplier) and jumps (up: jumpSpeed) on land and never dries out; in the water it swims at swimSpeedMul and holds its breath for breathSeconds (refilled breathRefill x faster on land), then loses drownDamagePerSecond of max health each second.",
+        "walkSpeed": 230,
+        "jumpSpeed": 560,
+        "breathSeconds": 20,
+        "breathRefill": 4,
+        "drownDamagePerSecond": 0.08,
+        "swimSpeedMul": 0.65
+      },
+      "stages": {
+        "hatchling": {
+          "skin": "raptor-hatchling",
+          "ability": "lunge",
+          "art": {
+            "radius": 14,
+            "mouthReach": 3.0,
+            "mouthRadius": 0.7
+          }
+        },
+        "juvenile": {
+          "skin": "raptor-juvenile",
+          "ability": "frenzy",
+          "art": {
+            "radius": 14,
+            "mouthReach": 3.0,
+            "mouthRadius": 0.7
+          }
+        },
+        "adult": {
+          "skin": "raptor-adult",
+          "ability": "crush",
+          "art": {
+            "radius": 14,
+            "mouthReach": 3.0,
+            "mouthRadius": 0.7
+          }
+        }
+      }
     }
   },
   "fisher": {

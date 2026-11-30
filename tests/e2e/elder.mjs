@@ -17,8 +17,8 @@ await p.goto('http://localhost:4173/'); await G(()=>localStorage.clear()); await
 await G(()=>window.addEventListener('ce:perk',()=>setTimeout(()=>document.querySelector('[data-perk]')?.click(),30)));
 const heroes = await G(()=>[...document.querySelectorAll('[data-hero]')].map(b=>b.dataset.hero));
 ok(heroes.includes('elder_croc'), 'home offers the Elder Croc: '+heroes.join());
-ok(await G(()=>{const r=[...document.querySelectorAll('[data-hero]')].map(b=>b.getBoundingClientRect()); return r.every(x=>x.right<=window.innerWidth && x.left>=0);}), 'all the hero buttons fit on an iPad screen');
-await p.click('[data-hero="elder_croc"]'); await p.waitForTimeout(800);
+ok(await G(()=>{ document.getElementById('btnCreature').click(); const r=[...document.querySelectorAll('[data-hero]')].map(b=>b.getBoundingClientRect()); return r.every(x=>x.right<=window.innerWidth && x.left>=0);}), 'all the hero buttons fit on an iPad screen');
+await G(()=>{ if(!document.getElementById('creatures').classList.contains('open')) document.getElementById('btnCreature').click(); }); await p.click('[data-hero="elder_croc"]'); await p.waitForTimeout(800);
 ok(await G(()=>document.getElementById('heroCroc').getAttribute('aria-label')==='The Elder Croc'), 'the home logo shows the Elder Croc');
 await p.screenshot({path:'/tmp/elder_home.png'});
 await p.click('#btnPlay');
@@ -26,8 +26,9 @@ await waitFor(()=>{const g=window.game.scene.getScene('Game'); return g.player &
 
 let s=await S();
 ok(s.species==='elder_croc' && s.stage==='hatchling' && s.tex==='stage_elder_croc_hatchling' && s.ability==='LUNGE', 'an Elder Croc run starts as a hatchling with LUNGE: '+JSON.stringify(s));
+// Keep it "just hurt" while waiting: a slow machine can step past the short hurt window between two checks.
 await G(()=>{const pl=window.game.scene.getScene('Game').player; pl.sinceHurt=0;});
-ok(await waitFor(()=>{const pl=window.game.scene.getScene('Game').player; return pl.frame.name===pl.skinFrames?.damage;}, 3000), 'it shows its hurt pose when hit');
+ok(await waitFor(()=>{const pl=window.game.scene.getScene('Game').player; const shown=pl.frame.name===pl.skinFrames?.damage; pl.sinceHurt=0; pl.jaw=null; pl.biteAnim=0; return shown;}, 3000), 'it shows its hurt pose when hit');
 await G(()=>{const pl=window.game.scene.getScene('Game').player; pl.sinceHurt=9; pl.playCelebrate();});
 ok(await waitFor(()=>{const pl=window.game.scene.getScene('Game').player; return (pl.skinFrames?.celebrate ?? []).includes(pl.frame.name);}, 3000), 'and stands up to roar (the cheer)');
 

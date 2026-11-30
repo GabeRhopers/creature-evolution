@@ -32,7 +32,7 @@ Owner tests mostly on an **iPad** (touch) and a laptop (keyboard/mouse).
   for the next frame only after the current one finishes, so any other uncaught error (HUD, rendering) used to freeze the
   game for good; now it is reported (`reportError` -> the "Something went wrong" panel, which shows the message) and the
   frames keep coming. Options > Problem log lists the device's logged errors (`ce.errors`) so iPad reports can be screenshotted.
-  `GameScene.guardPlayer` puts a hero with a broken position, or stuck in the air over `land.maxAirSeconds`, back in the water. CI runs the browser suites in three parallel shards (`browser-shard`); a new e2e suite must be
+  `GameScene.guardPlayer` puts a hero with a broken position, or stuck in the air over `land.maxAirSeconds`, back in the water. CI runs the browser suites in six parallel shards (`browser-shard`: saves, heroes, creatures and fights, controls, world, sea and map; 30 min each at most); a new e2e suite must be
   added to one shard's list in `.github/workflows/test.yml`.
 - `src/entities/Food.ts`: plankton field kept around the camera (pooled images).
 - Eating lives in `GameScene.updateEating()`: mouth = circle ahead of the head
@@ -66,6 +66,12 @@ Heroes live in `balance.json` "heroes": each is a species id that reuses the sha
 sizes and depths and swaps in its own stage designs and abilities (`heroStages`, `setHero` in
 `src/data/index.ts`; `setHero` swaps the shared `STAGES` array in place). The hero is picked on
 the home screen (`settings.hero`); a saved run keeps the hero it was played with (checkpoint `species`).
+**Creature picker (Nov 30, `menu.ts` "the creature picker", `index.html` `#btnCreature` + `#creatures`)**: the home screen shows
+one "Your creature" card (the picked hero's adult look or picked skin, name, Sea or Land & sea with its dry-out/breath note, its
+saved run); Change opens a full-screen gallery (`#creatures` overlay, cards `.hero-btn[data-hero]` in `#heroPick`: look, name,
+habitat tag, blurb, Speed/Bite/Toughness bars relative to the best hero (species maxSpeed, baseBite, baseHP x (1 + armor)),
+the three abilities, where it lives, "Saved: level N"). Tapping a card picks it (`pickHero`) and closes; Close, Escape or the
+controller's B close it (the D-pad moves between cards). e2e tests open it before clicking a card (`#btnCreature`).
 **White Shark** is the third hero, drawn in the same style as Mike's two (`tools/heroes/draw_shark.py`:
 polygon shapes, grey back, white belly, tooth row, yellow eye; framework `white_shark`). Shared hero drawing
 helpers (eye-anchored placement, bite frames, blink, egg) live in `tools/heroes/heroart.py`.
@@ -101,6 +107,20 @@ Sprite Studio skin engine (`public/studio/skinmaker.js`): clears closed-in white
 (`SIGNATURE`; Endesga's nearest read red-orange) and places them on the `spino` framework (112x52, mouth [105, 23]). Swim = idle + swim
 (idle and rest = idle), bite = swim + swim attack, hurt = hurt, roar = the bite then idle. seedVersion 6 (adult 7, since its sheet was replaced after 6 shipped). (The first Spino,
 Nov 25, was blue, from `spino_sheet.jpg`.)
+**Drifter Raptor** (id `raptor`, Nov 30) is the seventh hero and the **first land hero**: Mike's red feathered raptor (teal feathers,
+grey beak) from three sheets of Rhopers' (`tools/raptor/raptor_{idle,walk,bite}_sheet.jpg`, a 2x2 grid of labeled frames each,
+facing left). `tools/raptor/convert_raptor.py` decodes them and runs `build_raptor.mjs` (skin engine like Spino: pale effect strokes
+and closed-in white pockets cleared, white fringe along the outline cleared, turned right, Endesga 32 + signature `#933d3d`, `#5b2328`,
+`#357167`, framework `raptor` 112x64, mouth [96, 26]). Poses: idle = IDLE 1-4, move = WALK 1-4 (also its swim), attack = BITE 1-4
+with `open` on BITE 2, damage = BITE 4, celebrate = BITE 1 + IDLE 1 (the engine keeps 5 frames a pose and no idle, so idle goes in as
+celebrate and is moved). Juvenile and adult share the drawing (seedVersion 3); the hatchling is in its egg (`egg_hatchling.py raptor`).
+Land rules (`balance.json` heroes.raptor `land`, `landHeroOf`, `GameScene.landHero`): a new run starts standing on the Home Island
+(`placeOnHomeIsland`; also when a save is deep at sea); on land it walks at `walkSpeed` (x the species' sprint multiplier when
+sprinting), jumps with up (`jumpSpeed`, no sprint), steers in the air at walk speed and never dries out; at sea it swims at
+`swimSpeedMul` (`envSpeed`), holds its breath for `breathSeconds` with its head under (`breath`, refilled `breathRefill` x faster out
+of it; not in boss caves), then loses `drownDamagePerSecond` of max health a second (death cause `drowned`); the HUD shows "Holding
+breath" / "OUT OF BREATH"; up at the surface jumps it out (`checkLeap(intent)`). Abilities Lunge / Feeding Frenzy / Crushing Bite.
+E2E: `raptor.mjs`.
 Abilities: croc Shell Guard / Lunge / Death Roll; Elder Croc Lunge / Death Roll / Crushing Bite (armor 0.3, slower); Mosa Dart / Tail Slam / Crushing Bite;
 White Shark Dart / Lunge / Feeding Frenzy (a short bite and speed boost on top of the perks); Elder Shark Lunge / Crushing Bite /
 Feeding Frenzy (tougher skin than the White Shark); Spino Lunge / Tail Slam / Feeding Frenzy (fast, armor 0.15).

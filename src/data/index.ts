@@ -164,6 +164,20 @@ export interface HeroDef {
   blurb: string;
   /** Per-stage changes on top of the shared stages (design, ability, art geometry). */
   stages: Record<string, Partial<Pick<StageDef, 'skin' | 'ability' | 'art'>>>;
+  /** A land hero (the Drifter Raptor): walks and jumps on land, holds its breath at sea. Missing = a sea hero. */
+  land?: LandHero;
+}
+export interface LandHero {
+  walkSpeed: number;
+  jumpSpeed: number;
+  breathSeconds: number;
+  breathRefill: number;
+  drownDamagePerSecond: number;
+  swimSpeedMul: number;
+}
+/** The land rules of a hero, or null for a sea hero. */
+export function landHeroOf(heroId: string): LandHero | null {
+  return HEROES.find((h) => h.id === heroId)?.land ?? null;
 }
 export const HEROES: HeroDef[] = Object.entries(BALANCE.heroes as Record<string, unknown>)
   .filter(([k]) => !k.startsWith('_'))

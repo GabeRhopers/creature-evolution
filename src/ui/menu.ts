@@ -5,7 +5,7 @@
 // one; HOME (pause or death screen) returns here. Settings, records and the
 // run checkpoint go through the SaveManager (src/save).
 import type Phaser from 'phaser';
-import { ALL_SPECIES_LOOKS, ALL_STAGE_SKINS, BALANCE, DEFAULT_HERO, HEROES, SPECIES, heroStages, isHero, legendLevel, tideName, tideOf, type DifficultyName } from '../data';
+import { ALL_SPECIES_LOOKS, ALL_STAGE_SKINS, BALANCE, DEFAULT_HERO, HEROES, SPECIES, heroStages, isHero, landHeroOf, legendLevel, tideName, tideOf, type DifficultyName } from '../data';
 import { levelToSwallow } from '../systems/growth';
 import type { GameScene } from '../scenes/GameScene';
 import type { HudScene } from '../scenes/HudScene';
@@ -163,14 +163,80 @@ export function initMenu(game: Phaser.Game): void {
     renderHeroes();
     renderContinue();
   }
+  // ---------------------------------------------------------------- the creature picker (Nov 30)
+  // The home screen shows one "Your creature" card; Change opens a gallery of every creature with where it lives, its stats,
+  // abilities and its saved run. Tapping a card picks it and closes the gallery.
   const heroPick = $('heroPick');
+  const creatures = $('creatures');
+  const stat = (id: string) => {
+    const sp = SPECIES[id];
+    return { speed: sp?.maxSpeed ?? 0, bite: sp?.baseBite ?? 0, tough: (sp?.baseHP ?? 0) * (1 + (sp?.armor ?? 0)) };
+  };
+  const top = { speed: 1, bite: 1, tough: 1 };
+  for (const h of HEROES) {
+    const st = stat(h.id);
+    top.speed = Math.max(top.speed, st.speed);
+    top.bite = Math.max(top.bite, st.bite);
+    top.tough = Math.max(top.tough, st.tough);
+  }
+  const abilityName = (a: string | undefined) => (a ? ((BALANCE.abilities as Record<string, { name?: string }>)[a]?.name ?? a) : '');
+  /** Where a creature lives, for the cards. */
+  const habitat = (id: string) => (landHeroOf(id) ? { tag: 'Land & sea', cls: 'land', note: `Holds its breath ${landHeroOf(id)!.breathSeconds}s at sea` } : { tag: 'Sea', cls: 'sea', note: `Dries out after ${BALANCE.land.drySafeSeconds}s on land` });
+  /** A creature's saved run (its active slot), as a short line. */
+  function savedLine(id: string): string {
+    const slot = profile.slots[id]?.active ?? 1;
+    const c = saves.loadCheckpoint(slot, id).data;
+    return c ? `Saved: level ${c.level}` : 'No saved game yet';
+  }
   for (const h of HEROES) {
     const b = document.createElement('button');
     b.className = 'hero-btn';
     b.dataset.hero = h.id;
-    b.innerHTML = `<canvas width="224" height="88" aria-hidden="true"></canvas><span>${h.name}</span><span class="d">${h.blurb}</span>`;
-    b.addEventListener('click', () => pickHero(h.id));
+    const st = stat(h.id);
+    const hb = habitat(h.id);
+    const bar = (label: string, v: number, max: number) => `<span>${label}</span><span class="bar"><i style="width:${Math.round((v / max) * 100)}%"></i></span>`;
+    const abilities = heroStages(h.id).map((x) => abilityName(x.ability)).filter(Boolean);
+    b.innerHTML =
+      `<canvas width="224" height="88" aria-hidden="true"></canvas>` +
+      `<span class="nm"><span>${h.name}</span><span class="tag ${hb.cls}">${hb.tag}</span></span>` +
+      `<span class="d">${h.blurb}</span>` +
+      `<span class="bars">${bar('Speed', st.speed, top.speed)}${bar('Bite', st.bite, top.bite)}${bar('Toughness', st.tough, top.tough)}</span>` +
+      `<span class="ab">${abilities.join(' · ')}<br>${hb.note}</span>` +
+      `<span class="sv" data-saved></span>`;
+    b.addEventListener('click', () => {
+      pickHero(h.id);
+      closeCreatures();
+    });
     heroPick.appendChild(b);
+  }
+  function openCreatures(): void {
+    heroPick.querySelectorAll<HTMLElement>('[data-hero]').forEach((b) => (b.querySelector('[data-saved]')!.textContent = savedLine(b.dataset.hero!)));
+    creatures.classList.add('open');
+    (heroPick.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? heroPick.querySelector<HTMLButtonElement>('[data-hero]'))?.focus();
+  }
+  function closeCreatures(): void {
+    creatures.classList.remove('open');
+    $('btnCreature').focus();
+  }
+  $('btnCreature').addEventListener('click', openCreatures);
+  $('crClose').addEventListener('click', closeCreatures);
+  /** The home screen's "Your creature" card: the picked hero's look, name, where it lives and its saved run. */
+  const nowShown = { key: '' };
+  function renderCreatureNow(): void {
+    const id = opts.hero ?? DEFAULT_HERO;
+    const h = HEROES.find((x) => x.id === id);
+    $('creatureName').textContent = h?.name ?? 'Creature';
+    const hb = habitat(id);
+    $('creatureTags').textContent = `${hb.tag} · ${hb.note}`;
+    $('creatureSaved').textContent = savedLine(id);
+    const skin = pickedAdult(id);
+    const key = id + (skin ? (opts.looks?.[id] ?? '') + (skin.updatedAt ?? '') : '');
+    if (nowShown.key === key) return;
+    nowShown.key = key;
+    const c = $('btnCreature').querySelector('canvas')!;
+    c.getContext('2d')!.clearRect(0, 0, c.width, c.height);
+    if (skin) drawProject(c, skin);
+    else void drawLook(c, `studio/seeds/${heroStages(id).at(-1)!.skin}.json`);
   }
   /** The adult design a hero wears now: its picked skin (once loaded), else null (the shipped design). */
   const pickedAdult = (hero: string): StudioProject | null => {
@@ -193,6 +259,7 @@ export function initMenu(game: Phaser.Game): void {
       else void drawLook(c, `studio/seeds/${heroStages(hero).at(-1)!.skin}.json`);
     });
     const hero = opts.hero ?? DEFAULT_HERO;
+    renderCreatureNow();
     void showHeroLogo(hero, pickedAdult(hero));
     void renderLookPick();
   }
@@ -270,12 +337,14 @@ export function initMenu(game: Phaser.Game): void {
     refreshLooks();
     renderBest();
     renderContinue();
+    renderCreatureNow();
   }
   async function startRun(resume: Checkpoint | null, test = false): Promise<void> {
     closePanel();
     // Never keep the player waiting long: the original art is the fallback.
     await Promise.race([Promise.all([skinReady, looksReady]), new Promise((r) => setTimeout(r, 4000))]);
     home.classList.remove('open');
+    creatures.classList.remove('open');
     hud().hideDeath();
     hud().startMusic();
     scene()?.startPlay(resume ? resume.difficulty : opts.difficulty, resume, test, opts.hero ?? DEFAULT_HERO);
@@ -1236,7 +1305,8 @@ export function initMenu(game: Phaser.Game): void {
     if (capturePad() || performance.now() < padSkipUntil) return;
     if (!pads.connected) return;
     const panelOpen = wrap.classList.contains('open');
-    const root = panelOpen ? panel : home.classList.contains('open') ? home : null;
+    const pickerOpen = creatures.classList.contains('open');
+    const root = panelOpen ? panel : pickerOpen ? creatures : home.classList.contains('open') ? home : null;
     if (pads.actJust('pause')) {
       if (paused && !choosingPerk) return void closePanel();
       if (!root && playing()) return void pause();
@@ -1258,6 +1328,7 @@ export function initMenu(game: Phaser.Game): void {
       if (el && root.contains(el) && el.tagName !== 'INPUT') el.click();
       else if (!el || !root.contains(el)) moveFocus(root, 0, 1);
     }
+    if (pads.justDown(PAD.B) && pickerOpen && !panelOpen) closeCreatures();
     if (pads.justDown(PAD.B) && panelOpen && !choosingPerk) {
       // Back: cancel an open confirm step first, else close the panel.
       const cancel = panel.querySelector<HTMLElement>('[data-act="no"]');
@@ -1337,6 +1408,7 @@ export function initMenu(game: Phaser.Game): void {
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || choosingPerk) return;
     if (wrap.classList.contains('open')) closePanel();
+    else if (creatures.classList.contains('open')) closeCreatures();
     else if (!home.classList.contains('open')) pause();
   });
 

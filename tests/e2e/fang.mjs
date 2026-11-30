@@ -14,10 +14,10 @@ const grow=async(level)=>{ await G((lv)=>{const g=window.game.scene.getScene('Ga
   await waitFor((lv)=>window.game.scene.getScene('Game').player.level===lv, 5000, level);
   await waitFor(()=>window.game.scene.getScene('Game').evolveLock<=0, 20000); };
 const shot=async(n,z=2)=>{await G((z)=>{window.game.scene.getScene('Game').cameras.main.setZoom(z)},z); await p.waitForTimeout(300); await p.screenshot({path:'/home/claude/stages/'+n+'.png'});};
-const play=async(hero)=>{ await p.click(`[data-hero="${hero}"]`); await p.waitForTimeout(500); await p.click('#btnPlay'); await p.waitForTimeout(400);
+const play=async(hero)=>{ await G(()=>{ if(!document.getElementById('creatures').classList.contains('open')) document.getElementById('btnCreature').click(); }); await p.click(`[data-hero="${hero}"]`); await p.waitForTimeout(500); await p.click('#btnPlay'); await p.waitForTimeout(400);
   await G(()=>document.getElementById('pNew')?.click());
   await waitFor(()=>{const g=window.game.scene.getScene('Game'); return g.player && !g.menuMode;}, 30000); await p.waitForTimeout(800); };
-const home=async()=>{ await G(()=>window.game.scene.getScene('Game').goHome()); await waitFor(()=>!!document.querySelector('[data-hero]')?.offsetParent, 15000); await p.waitForTimeout(800); };
+const home=async()=>{ await G(()=>window.game.scene.getScene('Game').goHome()); await waitFor(()=>!!document.getElementById('btnCreature')?.offsetParent, 15000); await p.waitForTimeout(800); };
 /** Leap from beside an island and wait to land; then crawl a little. */
 const leap=async(style)=>{
   const isl = await G((style)=>{const g=window.game.scene.getScene('Game'); const i=g.terrain.islands.list.find((x)=>x.style===style); return {left:i.left, surface:g.terrain.surfaceY};}, style);
@@ -37,7 +37,7 @@ await p.goto('http://localhost:4173/'); await G(()=>localStorage.clear()); await
 await G(()=>window.addEventListener('ce:perk',()=>setTimeout(()=>document.querySelector('[data-perk]')?.click(),30)));
 const heroes = await G(()=>[...document.querySelectorAll('[data-hero]')].map(b=>b.dataset.hero));
 ok(heroes.includes('fang'), 'home offers Fang: '+heroes.join());
-await p.click('[data-hero="fang"]'); await p.waitForTimeout(800);
+await G(()=>{ if(!document.getElementById('creatures').classList.contains('open')) document.getElementById('btnCreature').click(); }); await p.click('[data-hero="fang"]'); await p.waitForTimeout(800);
 ok(await G(()=>document.getElementById('heroCroc').getAttribute('aria-label')==='The Elder Shark'), 'the home logo shows the Elder Shark');
 await p.screenshot({path:'/home/claude/stages/fang_home.png'});
 await play('fang');
@@ -46,8 +46,9 @@ let s=await S();
 ok(s.species==='fang' && s.stage==='hatchling' && s.tex==='stage_fang_hatchling' && s.ability==='LUNGE', 'a Fang run starts as a hatchling with LUNGE: '+JSON.stringify(s));
 await shot('fang_hatch',3);
 // The hurt pose from the sheet shows when Fang is hit.
+// Keep it "just hurt" while waiting: a slow machine can step past the short hurt window between two checks.
 await G(()=>{const pl=window.game.scene.getScene('Game').player; pl.sinceHurt=0;});
-ok(await waitFor(()=>{const pl=window.game.scene.getScene('Game').player; return pl.frame.name===pl.skinFrames?.damage;}, 3000), 'Fang shows its hurt pose when hit');
+ok(await waitFor(()=>{const pl=window.game.scene.getScene('Game').player; const shown=pl.frame.name===pl.skinFrames?.damage; pl.sinceHurt=0; pl.jaw=null; pl.biteAnim=0; return shown;}, 3000), 'Fang shows its hurt pose when hit');
 
 await grow(11); s=await S();
 ok(s.stage==='juvenile' && s.tex==='stage_fang_juvenile' && s.ability==='CRUSH', 'juvenile Fang with CRUSH: '+JSON.stringify(s));

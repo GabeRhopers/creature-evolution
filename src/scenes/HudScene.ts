@@ -299,14 +299,14 @@ export class HudScene extends Phaser.Scene {
   showDeath(
     byName: string,
     byLevel: number,
-    how: 'swallowed' | 'bitten' | 'starved' | 'dried',
+    how: 'swallowed' | 'bitten' | 'starved' | 'dried' | 'drowned',
     stats: { plankton: number; fish: number; kills: number; maxLevel: number },
   ): void {
     this.deathTitle.setText(
-      how === 'swallowed' ? `Finished off by a ${byName}!` : how === 'bitten' ? `Bitten to death by a ${byName}!` : how === 'dried' ? 'You dried out!' : 'You starved!',
+      how === 'swallowed' ? `Finished off by a ${byName}!` : how === 'bitten' ? `Bitten to death by a ${byName}!` : how === 'dried' ? 'You dried out!' : how === 'drowned' ? 'You ran out of breath!' : 'You starved!',
     );
     this.deathStats.setText(
-      `${how === 'starved' ? 'Keep your stomach from emptying.' : how === 'dried' ? 'Get back in the water before you dry out.' : `It was level ${byLevel}.`}\nYou reached level ${stats.maxLevel}: swallowed ${stats.fish} fish, killed ${stats.kills}, ate ${stats.plankton} morsels.`,
+      `${how === 'starved' ? 'Keep your stomach from emptying.' : how === 'dried' ? 'Get back in the water before you dry out.' : how === 'drowned' ? 'Get back on land before your breath runs out.' : `It was level ${byLevel}.`}\nYou reached level ${stats.maxLevel}: swallowed ${stats.fish} fish, killed ${stats.kills}, ate ${stats.plankton} morsels.`,
     );
     const from = this.game$.stageRestartLevel;
     this.deathAgain.setText(from > 1 ? `SWIM AGAIN FROM LEVEL ${from}` : 'SWIM AGAIN');
@@ -664,7 +664,11 @@ export class HudScene extends Phaser.Scene {
     if (!g.dead && this.deathLayer.visible) this.hideDeath(); // run restarted elsewhere (R key, bot)
     if (g.dead) {
       this.status.setText('');
-    } else if (g.landState !== 'water') {
+    } else if (g.landHero && g.landState === 'water' && g.breath < g.landHero.breathSeconds - 0.5) {
+      // A land hero holding its breath at sea.
+      if (g.breath > 0) this.status.setText(`Holding breath: ${Math.ceil(g.breath)}s`).setColor(g.breath < 6 ? '#ff9f43' : '#9fe8ff').setAlpha(0.95);
+      else this.status.setText('OUT OF BREATH! Get back on land').setColor('#ff6b6b').setAlpha(0.6 + 0.4 * Math.sin(this.time.now / 120));
+    } else if (!g.landHero && g.landState !== 'water') {
       const left = BALANCE.land.drySafeSeconds - g.dryTime;
       if (left > 0) this.status.setText(g.landState === 'land' ? `On land: ${Math.ceil(left)}s before you dry out` : '').setColor('#fee761').setAlpha(0.95);
       else this.status.setText('DRYING OUT! Get back in the water').setColor('#ff6b6b').setAlpha(0.6 + 0.4 * Math.sin(this.time.now / 120));
