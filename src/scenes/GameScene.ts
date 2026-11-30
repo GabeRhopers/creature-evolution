@@ -19,7 +19,8 @@ import { BossSystem } from './BossSystem';
 import { keptShare, outgrownMul, regionDensities, regionFactors, trimCrowd, type CrowdConfig } from '../systems/crowd';
 import { Regions, migrateX, pickHomeX, type RegionDef, type RegionsConfig } from '../systems/regions';
 import { DayNight, type DayNightConfig, type Light, type Period } from '../systems/dayNight';
-import { CORAL_KINDS, makeCoral, makeGround, makeShadow, makeTileIsland } from '../systems/terrainArt';
+import { CORAL_KINDS, makeCoral, makeGround, makeNest, makeShadow, makeTileIsland } from '../systems/terrainArt';
+import { earned, type RunFacts } from '../systems/achievements';
 import { Grid, SCENERY_SIZE, makeFarIslands, makeFarPeaks, makeFloat, makeScenery, type FloatKind, type SceneryKind } from '../systems/sceneryArt';
 
 /** World px per art px for the seabed, water and plants. */
@@ -252,6 +253,11 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     this.arena = null;
     this.cavePrompt = null;
     this.caveDeclined = null;
+    this.nestDeclined = false;
+    this.nestOpen = false;
+    this.facts = { regions: new Set<string>(), deepest: 'shallows', landed: false, nested: false, night: false, sawNightStart: false };
+    this.factsTimer = 0;
+    this.achievementsSent = new Set<string>();
     this.rays = [];
     this.stars = [];
     this.dayTime = this.dayNight.startOf((BALANCE.dayNight.startAt as Period) ?? 'day');
@@ -489,6 +495,8 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     this.updateSpawnFactors(dt);
     this.updateEnvironment(dt);
     this.updateArena(dt);
+    this.updateNest();
+    this.updateFacts(dt);
     this.bosses.update(dt, this.player.level);
     for (let i = 0; i < this.creatures.length; i++) {
       const c = this.creatures[i];
@@ -589,6 +597,8 @@ export class GameScene extends Phaser.Scene implements AIWorld {
 
   /** Kelp hides a fish unless the observer is very close. */
   isHidden(target: Fish, observer: Fish): boolean {
+    // Near the Nest the hero is safe: no fish can see it.
+    if (target === this.player && this.inNestZone()) return true;
     // A camouflaged animal (the octopus) sitting still blends into the rocks, like a fish in kelp.
     if (!this.inKelp(target) && !target.camouflaged) return false;
     const d = Phaser.Math.Distance.Between(target.x, target.y, observer.x, observer.y);
@@ -1111,6 +1121,102 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     }
   }
 
+  // ---------------------------------------------------------------- the Nest (Nov 30)
+
+  /** Within the Nest's safe radius (never in a boss cave). */
+  inNestZone(): boolean {
+    const n = this.nest, p = this.player;
+    if (!n || !p || this.arena || this.menuMode) return false;
+    const dx = this.terrain.wrap(p.x - n.x + BALANCE.world.width / 2) - BALANCE.world.width / 2;
+    return Math.hypot(dx, p.y - n.y) < BALANCE.nest.safeRadius;
+  }
+
+  /** Touching the Nest opens the Nest screen (once per visit). */
+  private updateNest(): void {
+    const n = this.nest, p = this.player;
+    if (!n || this.dead || this.menuMode || this.arena || this.nestOpen || this.cavePrompt || BOT_MODE || this.testMode) return;
+    const dx = this.terrain.wrap(p.x - n.x + BALANCE.world.width / 2) - BALANCE.world.width / 2;
+    const d = Math.hypot(dx, p.y - (n.y - p.size));
+    if (this.nestDeclined) {
+      if (d > BALANCE.nest.askAgainRadius) this.nestDeclined = false;
+      return;
+    }
+    if (d > BALANCE.nest.enterRadius + p.size) return;
+    this.enterNest();
+  }
+
+  /** Into the Nest: healed, saved, and the Nest screen opens (the menu pauses the game). */
+  enterNest(): void {
+    const p = this.player;
+    this.nestOpen = true;
+    this.nestDeclined = true;
+    this.facts.nested = true;
+    p.hp = p.maxHp;
+    p.stamina = BALANCE.stamina.max;
+    this.breath = this.landHero?.breathSeconds ?? 0;
+    this.dryTime = 0;
+    this.checkpoint(true);
+    // Earned right away (the game waits while the Nest screen is open).
+    this.factsTimer = 0;
+    this.updateFacts(0);
+    window.dispatchEvent(new CustomEvent('ce:nest', { detail: this.nestReport() }));
+  }
+
+  /** Back out of the Nest (the menu resumes the game). */
+  leaveNest(): void {
+    this.nestOpen = false;
+  }
+
+  /** What the Nest's Stats page shows about this run. */
+  nestReport(): { level: number; runTime: number; stats: { plankton: number; fish: number; kills: number; maxLevel: number }; crabLevel: number; bosses: number; regions: number; hero: string } {
+    return {
+      level: this.player.level,
+      runTime: this.runTime,
+      stats: { ...this.stats },
+      crabLevel: this.crabLevel,
+      bosses: this.bossesBeaten.length,
+      regions: this.facts.regions.size,
+      hero: this.player.species.id,
+    };
+  }
+
+  /** Once a second: what the hero has done this run, and any achievements that newly fit (`ce:achievements`). */
+  private updateFacts(dt: number): void {
+    if (this.menuMode || this.dead || BOT_MODE || this.testMode) return;
+    const p = this.player;
+    const f = this.facts;
+    if (this.region) f.regions.add(this.region.id);
+    const band = areaAt(this.depthOf(p.y)).id;
+    const order = ['shallows', 'reef', 'deep'];
+    if (order.indexOf(band) > order.indexOf(f.deepest)) f.deepest = band;
+    if (this.landState === 'land') f.landed = true;
+    if (this.period === 'night') f.sawNightStart = true;
+    else if (f.sawNightStart && this.period === 'dawn') f.night = true;
+    this.factsTimer -= dt;
+    if (this.factsTimer > 0) return;
+    this.factsTimer = 1;
+    const facts: RunFacts = {
+      hero: p.species.id,
+      level: p.level,
+      plankton: this.stats.plankton,
+      fish: this.stats.fish,
+      kills: this.stats.kills,
+      runTime: this.runTime,
+      crabLevel: this.crabLevel,
+      bossesBeaten: this.bossesBeaten,
+      regions: [...f.regions],
+      deepest: f.deepest,
+      landed: f.landed,
+      nested: f.nested,
+      night: f.night,
+      landHero: !!this.landHero,
+    };
+    const ids = earned(facts).filter((id) => !this.achievementsSent.has(id));
+    if (!ids.length) return;
+    for (const id of ids) this.achievementsSent.add(id);
+    window.dispatchEvent(new CustomEvent('ce:achievements', { detail: { ids } }));
+  }
+
   private askCave(d: BossDef, mode: 'enter' | 'leave'): void {
     this.cavePrompt = { d, mode };
     window.dispatchEvent(
@@ -1213,7 +1319,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   /** A boss's bite or shock: a share of the player's health (trophies soften shocks), a stun, knockback. */
   private hurtPlayerBy(by: Creature, hpFraction: number, stun: number, label: string): void {
     const p = this.player;
-    if (this.dead || p.invulnTimer > 0) return;
+    if (this.dead || p.invulnTimer > 0 || this.inNestZone()) return;
     const def = BALANCE.playerDefense;
     const mul = label === 'BITE' ? 1 : shockMul(this.bossesBeaten, BALANCE.bosses.list as unknown as BossDef[]);
     const dmg = Math.min(p.armored(p.maxHp * hpFraction * mul), p.maxHp * def.maxHitFraction);
@@ -1823,7 +1929,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
    */
   private attackPlayer(attacker: Creature, damageMul = 1): void {
     const p = this.player;
-    if (this.dead || p.invulnerable) return;
+    if (this.dead || p.invulnerable || this.inNestZone()) return;
     const def = BALANCE.playerDefense;
     const a = attacker.fish;
     if (this.shellTimer > 0) {
@@ -2397,6 +2503,18 @@ export class GameScene extends Phaser.Scene implements AIWorld {
         .setDepth(-60);
     }
     for (const [x, y, w, h] of t.rootZones()) this.kelpZones.push(new Phaser.Geom.Rectangle(x, y, w, h));
+    // The Nest on the Home Island.
+    const home = t.islands.list.find((i) => i.shape === 'home');
+    this.nest = null;
+    if (home) {
+      const nx = home.left + home.width / 2 + BALANCE.nest.offset;
+      const ny = t.islands.topAt(nx);
+      if (ny !== null) {
+        this.nest = { x: nx, y: ny };
+        makeNest(this, 'w_nest');
+        this.add.image(nx, ny + WORLD_PX, 'w_nest').setOrigin(0.5, 1).setScale(WORLD_PX).setDepth(-17).setName('nest');
+      }
+    }
   }
 
   /** Coral gardens on the seamount tops: brain coral, branching coral, sea fans, anemones, sponges. */
@@ -2507,6 +2625,16 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   landHero: LandHero | null = null;
   /** A land hero's breath left at sea (seconds). */
   breath = 0;
+  /** The Nest on the Home Island: where it stands (its middle at the island's top), or null with no Home Island. */
+  nest: { x: number; y: number } | null = null;
+  /** Asked once per visit: no question again until the player was `nest.askAgainRadius` away. */
+  private nestDeclined = false;
+  /** The Nest screen is open (the game waits). */
+  nestOpen = false;
+  /** Facts for achievements, this run. */
+  private facts = { regions: new Set<string>(), deepest: 'shallows', landed: false, nested: false, night: false, sawNightStart: false };
+  private factsTimer = 0;
+  private achievementsSent = new Set<string>();
 
   /** Where you can stand on an island at x (the top of its highest block there, exactly as drawn), or null over water. */
   landTopAt(x: number): number | null {

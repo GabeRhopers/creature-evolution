@@ -2842,6 +2842,13 @@
     "nearWake": 26,
     "maxHuntersTotal": 3
   },
+  "nest": {
+    "_comment": "The Nest on the Home Island (Rhopers, Nov 30): `offset` px from the island's middle, a safe place. Touching it (within enterRadius of its middle) opens the Nest screen (game paused, healed, saved): rest, stats, achievements, switch creature. It asks again once you went askAgainRadius away. Within safeRadius, fish can't see you or hurt you.",
+    "offset": -360,
+    "enterRadius": 70,
+    "askAgainRadius": 260,
+    "safeRadius": 520
+  },
   "bosses": {
     "_comment": "Bosses (src/scenes/BossSystem.ts). Each lives in its own arena, a separate screen: a small cave entrance sits on the seabed at `entranceX` (in the background); swimming onto it always asks 'Enter the cave?' (before `level` it turns you back). Inside is a closed cave below the world (`arena`: width, height, gap below the world, wall thickness); the camera shows only the arena. Swimming into the EXIT tunnel asks 'Leave the cave?'; leaving puts you back above the entrance (the boss heals `regenPerSecond` of its health per second). Losing inside does not end the run: you wake up at the entrance with `arena.lossHpFraction` of your health. Beaten bosses are saved (Checkpoint.bossesBeaten) and do not come back. Health = `hitsToDefeat` of the player's bites; sizeRatio x the player's size. Bites take biteHpFraction of the player's health. Moves: shock (a ring, warned by `shock.telegraph` seconds of crackling), breath (rises to the air pocket at the top every `breath.every` s and gulps for `breath.gulp` s: no shocks, `breath.damageMul` x damage), leap (below `leap.belowHealth`: while breathing it shocks anyone within `leap.radius` of the air pocket). Reward: `rewardLevels` levels of XP and `rewardPerks` free perk picks. caveDark: how dark the cave is.",
     "caveDark": 0.45,
