@@ -371,9 +371,9 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     this.landHero = this.menuMode ? null : landHeroOf(this.player.species.id);
     this.breath = this.landHero?.breathSeconds ?? 0;
     // A land hero starts on the Home Island, and never resumes deep at sea (a run restarted after a death saves at the start).
-    if (this.landHero && (!resumed || this.player.y > BALANCE.world.surfaceY + 200)) this.placeOnHomeIsland();
     // Saved above the water (on an island): fall onto it.
     if (!this.menuMode && this.player.y < BALANCE.world.surfaceY) this.landState = 'air';
+    if (this.landHero && (!resumed || this.player.y > BALANCE.world.surfaceY + 200)) this.placeOnHomeIsland();
     this.applyPerks();
     this.applyLook();
     // A pick earned before the game was closed is offered again.
