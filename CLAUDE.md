@@ -66,6 +66,12 @@ Heroes live in `balance.json` "heroes": each is a species id that reuses the sha
 sizes and depths and swaps in its own stage designs and abilities (`heroStages`, `setHero` in
 `src/data/index.ts`; `setHero` swaps the shared `STAGES` array in place). The hero is picked on
 the home screen (`settings.hero`); a saved run keeps the hero it was played with (checkpoint `species`).
+**Creature picker (Nov 30, `menu.ts` "the creature picker", `index.html` `#btnCreature` + `#creatures`)**: the home screen shows
+one "Your creature" card (the picked hero's adult look or picked skin, name, Sea or Land & sea with its dry-out/breath note, its
+saved run); Change opens a full-screen gallery (`#creatures` overlay, cards `.hero-btn[data-hero]` in `#heroPick`: look, name,
+habitat tag, blurb, Speed/Bite/Toughness bars relative to the best hero (species maxSpeed, baseBite, baseHP x (1 + armor)),
+the three abilities, where it lives, "Saved: level N"). Tapping a card picks it (`pickHero`) and closes; Close, Escape or the
+controller's B close it (the D-pad moves between cards). e2e tests open it before clicking a card (`#btnCreature`).
 **White Shark** is the third hero, drawn in the same style as Mike's two (`tools/heroes/draw_shark.py`:
 polygon shapes, grey back, white belly, tooth row, yellow eye; framework `white_shark`). Shared hero drawing
 helpers (eye-anchored placement, bite frames, blink, egg) live in `tools/heroes/heroart.py`.

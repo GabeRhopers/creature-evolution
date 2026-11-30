@@ -86,12 +86,35 @@
       .player-row input { flex: 1 1 140px; font: 600 15px/1.2 var(--font-body); padding: 6px 8px; }
       .hero-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
       .hero-tabs button[aria-pressed="true"] { border-color: var(--kelp); color: #fff; }
-      .heroes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-      .hero-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 128px; padding: 6px 10px 8px; background: var(--panel); border: 2px solid var(--line); border-radius: 12px; color: var(--muted); font: 700 15px/1.1 var(--font-body); cursor: pointer; }
-      .hero-btn canvas { width: 112px; height: 44px; image-rendering: pixelated; }
-      .hero-btn .d { font: 500 11px/1.2 var(--font-body); max-width: 150px; text-align: center; }
-      .hero-btn[aria-pressed="true"] { border-color: var(--kelp); color: #fff; }
+      /* ---------- Your creature (home) and the creature picker ---------- */
+      .creature-now { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: var(--panel); border: 2px solid var(--line); color: #fff; cursor: pointer; text-align: left; max-width: 100%; }
+      .creature-now canvas { width: 168px; height: 66px; image-rendering: pixelated; flex: none; }
+      .creature-now .cn-text { display: grid; gap: 2px; }
+      .creature-now .cn-label { color: var(--muted); font: 500 12px/1.1 var(--font-body); }
+      .creature-now b { font: 700 18px/1.1 var(--font-display); }
+      .creature-now .cn-tags, .creature-now .cn-saved { font: 500 12px/1.2 var(--font-body); color: var(--muted); }
+      .creature-now .pl-change { color: var(--kelp); font: 700 13px/1 var(--font-body); margin-left: auto; }
+      .creature-now:focus-visible { outline: 2px solid var(--sun); }
+      .overlay.creatures { z-index: 25; background: rgba(4, 16, 28, 0.94); }
+      .creatures-inner { max-width: 1100px; margin: 0 auto; padding: 22px 14px 30px; display: grid; gap: 12px; justify-items: center; }
+      .creatures-inner h2 { margin: 0; font: 700 26px/1.1 var(--font-display); color: var(--sun); }
+      .creatures-inner .cr-sub { margin: 0; color: var(--muted); text-align: center; }
+      .creature-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; width: 100%; }
+      .hero-btn { display: grid; gap: 6px; align-content: start; justify-items: stretch; padding: 10px 12px 12px; background: var(--panel); border: 2px solid var(--line); color: var(--muted); font: 500 13px/1.3 var(--font-body); cursor: pointer; text-align: left; }
+      .hero-btn canvas { width: 100%; height: auto; aspect-ratio: 224 / 88; image-rendering: pixelated; background: rgba(18, 78, 137, 0.35); }
+      .hero-btn .nm { color: #fff; font: 700 17px/1.1 var(--font-display); display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
+      .hero-btn .tag { font: 700 11px/1 var(--font-body); padding: 3px 6px; border: 1px solid var(--line); color: var(--kelp); white-space: nowrap; }
+      .hero-btn .tag.land { color: var(--sun); }
+      .hero-btn .d { font: 500 12px/1.3 var(--font-body); }
+      .hero-btn .bars { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; align-items: center; font: 500 11px/1 var(--font-body); }
+      .hero-btn .bar { height: 6px; background: rgba(255,255,255,0.12); }
+      .hero-btn .bar i { display: block; height: 100%; background: var(--kelp); }
+      .hero-btn .ab { font: 500 11px/1.3 var(--font-body); color: #cfe8ff; }
+      .hero-btn .sv { font: 700 12px/1.2 var(--font-body); color: var(--sun); }
+      .hero-btn[aria-pressed="true"] { border-color: var(--kelp); box-shadow: 0 0 0 2px var(--kelp), 4px 4px 0 rgba(24, 20, 37, 0.85); }
       .hero-btn:focus-visible { outline: 2px solid var(--sun); }
+      #crClose { position: sticky; bottom: 10px; }
+      @media (max-width: 480px) { .creature-now canvas { width: 112px; height: 44px; } .creature-now { gap: 8px; padding: 6px 10px; } }
       .looks { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
       .looks .look-label { color: var(--muted); font: 700 13px/1 var(--font-body); }
       .look-chip { min-height: 40px; padding: 6px 12px; background: var(--panel); border: 2px solid var(--line); border-radius: 4px; color: var(--muted); font: 700 14px/1.1 var(--font-body); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
@@ -217,7 +240,7 @@
       /* Controller focus: a clear ring on whatever the D-pad selected. */
       .pad-focus { outline: 3px solid var(--sun) !important; outline-offset: 2px; }
       /* Pixel art interface: square corners and hard pixel shadows (round toasts and rings stay round). */
-      .btn, .btn-play, .seg, .seg button, .hero-btn, .player-chip, .player-row, .card, .panel, .toggle, .toggle select { border-radius: 4px; }
+      .btn, .btn-play, .seg, .seg button, .hero-btn, .creature-now, .player-chip, .player-row, .card, .panel, .toggle, .toggle select { border-radius: 4px; }
       .btn-play { box-shadow: 0 6px 0 #a87a00, 0 0 0 3px #181425; }
       .btn-play:active { box-shadow: 0 3px 0 #a87a00, 0 0 0 3px #181425; }
       .btn-play.alt { box-shadow: 4px 4px 0 rgba(24, 20, 37, 0.85); }
@@ -241,7 +264,11 @@
         <div class="play-block">
           <button id="btnPlayer" class="player-chip" aria-label="Who's playing? Change player"><span class="pl-label">Playing as</span> <b id="playerName">Player 1</b> <span class="pl-change">Change</span></button>
           <button id="btnContinue" class="btn btn-play btn-continue" hidden><span>CONTINUE</span><span class="sub" id="continueSub"></span></button>
-          <div class="heroes" id="heroPick" role="group" aria-label="Play as"></div>
+          <button id="btnCreature" class="creature-now" aria-label="Your creature. Change creature">
+            <canvas width="224" height="88" aria-hidden="true"></canvas>
+            <span class="cn-text"><span class="cn-label">Your creature</span><b id="creatureName">Crocodile</b><span class="cn-tags" id="creatureTags"></span><span class="cn-saved" id="creatureSaved"></span></span>
+            <span class="pl-change">Change</span>
+          </button>
           <div class="looks" id="lookPick" role="group" aria-label="Look"></div>
           <button id="btnPlay" class="btn btn-play">PLAY</button>
           <div class="seg" role="group" aria-label="Difficulty">
@@ -271,6 +298,14 @@
     </section>
 
     <!-- Pop-up panels -->
+    <section id="creatures" class="overlay creatures" aria-label="Choose your creature">
+      <div class="creatures-inner">
+        <h2>Choose your creature</h2>
+        <p class="cr-sub">Each creature has its own saved games. Sea creatures dry out on land; land creatures hold their breath at sea.</p>
+        <div class="creature-grid" id="heroPick" role="group" aria-label="Play as"></div>
+        <button class="btn" id="crClose">Close</button>
+      </div>
+    </section>
     <div id="panelWrap" class="panel-wrap" role="dialog" aria-modal="true">
       <div class="panel" id="panel"></div>
     </div>

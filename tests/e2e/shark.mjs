@@ -19,7 +19,7 @@ await p.goto('http://localhost:4173/'); await G(()=>localStorage.clear()); await
 await G(()=>window.addEventListener('ce:perk',()=>setTimeout(()=>document.querySelector('[data-perk]')?.click(),30)));
 const heroes = await G(()=>[...document.querySelectorAll('[data-hero]')].map(b=>b.dataset.hero));
 ok(heroes.join()==='crocodile,mosa,white_shark,fang,elder_croc,spino,raptor', 'home offers Croc, Mosa, Shark, Fang, Elder Croc, Spino and the Drifter Raptor: '+heroes.join());
-await p.click('[data-hero="white_shark"]'); await p.waitForTimeout(800);
+await G(()=>{ if(!document.getElementById('creatures').classList.contains('open')) document.getElementById('btnCreature').click(); }); await p.click('[data-hero="white_shark"]'); await p.waitForTimeout(800);
 ok(await G(()=>document.getElementById('heroCroc').getAttribute('aria-label')==='The White Shark'), 'the home logo shows the shark');
 await p.screenshot({path:'/home/claude/stages/shark_home.png'});
 await p.click('#btnPlay'); await p.waitForTimeout(1500);

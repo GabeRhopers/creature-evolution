@@ -14,7 +14,7 @@ const shots = process.env.SHOTS;
 await p.goto('http://localhost:4173/'); await G(() => localStorage.clear()); await p.reload();
 await waitFor(() => document.getElementById('home')?.classList.contains('open') && !!document.querySelector('[data-hero="raptor"]'), 60000);
 ok(await G(() => !!document.querySelector('[data-hero="raptor"]')), 'home offers the Drifter Raptor');
-await p.click('[data-hero="raptor"]'); await p.waitForTimeout(500);
+await G(()=>{ if(!document.getElementById('creatures').classList.contains('open')) document.getElementById('btnCreature').click(); }); await p.click('[data-hero="raptor"]'); await p.waitForTimeout(500);
 await p.click('#btnPlay');
 await waitFor(() => { const g = window.game.scene.getScene('Game'); return !!g.player && !g.menuMode; }, 30000);
 await G(() => { const g = window.game.scene.getScene('Game'); g.gates.openAll(); g.player.invulnTimer = 1e9; g.creatures.forEach((c) => { if (c.brain) c.fish.setPosition(c.fish.x + 30000, 3000); }); });

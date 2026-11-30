@@ -69,7 +69,7 @@ ok((await slot(3))?.level===3 && (await slot(1))?.level===8, 'it saves in slot 3
 await goHome();
 
 // Every creature has its own slots: picking Mosa shows Mosa's (empty) games, the croc's stay.
-await p.click('[data-hero="mosa"]'); await p.waitForTimeout(300);
+await G(()=>{ if(!document.getElementById('creatures').classList.contains('open')) document.getElementById('btnCreature').click(); }); await p.click('[data-hero="mosa"]'); await p.waitForTimeout(300);
 ok(await G(()=>document.getElementById('btnContinue').hidden), 'Mosa has no saved run yet, so no CONTINUE');
 await p.click('#cardSaves'); await p.waitForTimeout(300);
 ok((await p.textContent('#savesTitle')).includes('Mosa games'), 'Saved games shows the picked creature: '+await p.textContent('#savesTitle'));
