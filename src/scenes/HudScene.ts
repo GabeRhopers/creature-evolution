@@ -1,3 +1,4 @@
+import { safeBottom } from '../ui/safeArea';
 import Phaser from 'phaser';
 import { Music } from '../audio/Music';
 import { saves } from '../save';
@@ -525,14 +526,16 @@ export class HudScene extends Phaser.Scene {
   }
 
   private layout(): void {
-    const { width, height } = this.scale;
+    const { width } = this.scale;
+    // Keep the touch controls above a bottom bar or home indicator that covers the page.
+    const height = this.scale.height - safeBottom();
     this.sprintBtn.setPosition(width - 70, height - 70);
     this.sprintLabel.setPosition(width - 70, height - 70);
     this.eatBtn.setPosition(width - 175, height - 70);
     this.eatLabel.setPosition(width - 175, height - 70);
     this.dashBtn.setPosition(width - 122, height - 165);
     this.dashLabel.setPosition(width - 122, height - 165);
-    this.hurtFlash.setSize(width, height);
+    this.hurtFlash.setSize(width, this.scale.height);
     this.menuBtn.setPosition(width - 12, 12);
     this.clock.setPosition(width - 130, 14);
     this.clockBack.setPosition(width - 130, 36);
@@ -540,7 +543,7 @@ export class HudScene extends Phaser.Scene {
     this.gearBtn.setPosition(width - 12, 58);
     this.growBtn.setPosition(width - 12, 92);
     this.status.setPosition(width / 2, 14);
-    this.deathShade.setSize(width, height);
+    this.deathShade.setSize(width, this.scale.height);
     this.deathTitle.setPosition(width / 2, height * 0.4);
     this.deathStats.setPosition(width / 2, height * 0.4 + 80);
     this.deathAgain.setPosition(width / 2 - 100, height * 0.4 + 170);
