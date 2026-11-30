@@ -2947,8 +2947,8 @@
         ]
       }
     },
-    "blocksPerCritter": 5,
-    "maxPerSpan": 3,
+    "blocksPerCritter": 4,
+    "maxPerSpan": 4,
     "minSpanBlocks": 3,
     "fleeRadius": 170,
     "respawnSeconds": 30,
