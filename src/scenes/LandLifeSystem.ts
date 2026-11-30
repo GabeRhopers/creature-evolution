@@ -39,8 +39,8 @@ export interface LandLifeHost {
   bubbles(x: number, y: number, size: number): void;
 }
 
-/** World px per art px for critters (they are small, like the hatchlings that hunt them). */
-const SCALE = 3;
+/** World px per art px for critters (big enough to spot on an iPad). */
+const SCALE = 4;
 /** Beyond this distance from the player a critter is not drawn or moved. */
 const ACTIVE_RANGE = 1600;
 
@@ -74,7 +74,8 @@ export class LandLifeSystem {
         if (!kinds.length) continue;
         const n = crittersFor(span, this.cfg, TILE);
         for (let i = 0; i < n; i++) {
-          const kind = kinds[Math.floor(rand() * kinds.length)];
+          // Take turns through the kinds that live here, so every island shows a mix (chickens first on sand).
+          const kind = kinds[(this.critters.length + i) % kinds.length];
           const x = span.x0 + ((i + 0.5) / n) * (span.x1 - span.x0);
           const img = scene.add.image(x, span.y, critterKey(kind, 0)).setOrigin(0.5, 1).setScale(SCALE).setDepth(9);
           img.name = 'critter';

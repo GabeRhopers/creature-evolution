@@ -35,7 +35,9 @@ await G(() => { const g = window.game.scene.getScene('Game'); g.landLife.cfg.fle
 const before = await G(() => { const g = window.game.scene.getScene('Game'); return { xp: g.player.xp, lvl: g.player.level, gone: g.landLife.critters.filter((k) => k.gone > 0).length }; });
 await G(() => {
   const g = window.game.scene.getScene('Game'), ll = g.landLife, m = g.player.mouthPoint();
-  const c = ll.critters.find((k) => k.gone <= 0 && k.img.visible && k.span.y === ll.critters.find((q) => q.img.visible).span.y);
+  // One on the same run of ground as the raptor (the island has steps).
+  const feet = g.player.y + g.player.arcadeBody.halfHeight * 0.85;
+  const c = ll.critters.filter((k) => k.gone <= 0 && k.img.visible).sort((a, b) => Math.abs(a.span.y - feet) - Math.abs(b.span.y - feet))[0];
   c.s.x = m.x + 4; c.s.moving = false; c.s.t = 99; window.__ate = 0;
 });
 await p.keyboard.down('Space'); await p.waitForTimeout(200); await p.keyboard.up('Space');
