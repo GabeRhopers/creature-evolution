@@ -101,6 +101,20 @@ Sprite Studio skin engine (`public/studio/skinmaker.js`): clears closed-in white
 (`SIGNATURE`; Endesga's nearest read red-orange) and places them on the `spino` framework (112x52, mouth [105, 23]). Swim = idle + swim
 (idle and rest = idle), bite = swim + swim attack, hurt = hurt, roar = the bite then idle. seedVersion 6 (adult 7, since its sheet was replaced after 6 shipped). (The first Spino,
 Nov 25, was blue, from `spino_sheet.jpg`.)
+**Drifter Raptor** (id `raptor`, Nov 30) is the seventh hero and the **first land hero**: Mike's red feathered raptor (teal feathers,
+grey beak) from three sheets of Rhopers' (`tools/raptor/raptor_{idle,walk,bite}_sheet.jpg`, a 2x2 grid of labeled frames each,
+facing left). `tools/raptor/convert_raptor.py` decodes them and runs `build_raptor.mjs` (skin engine like Spino: pale effect strokes
+and closed-in white pockets cleared, white fringe along the outline cleared, turned right, Endesga 32 + signature `#933d3d`, `#5b2328`,
+`#357167`, framework `raptor` 112x64, mouth [96, 26]). Poses: idle = IDLE 1-4, move = WALK 1-4 (also its swim), attack = BITE 1-4
+with `open` on BITE 2, damage = BITE 4, celebrate = BITE 1 + IDLE 1 (the engine keeps 5 frames a pose and no idle, so idle goes in as
+celebrate and is moved). Juvenile and adult share the drawing (seedVersion 3); the hatchling is in its egg (`egg_hatchling.py raptor`).
+Land rules (`balance.json` heroes.raptor `land`, `landHeroOf`, `GameScene.landHero`): a new run starts standing on the Home Island
+(`placeOnHomeIsland`; also when a save is deep at sea); on land it walks at `walkSpeed` (x the species' sprint multiplier when
+sprinting), jumps with up (`jumpSpeed`, no sprint), steers in the air at walk speed and never dries out; at sea it swims at
+`swimSpeedMul` (`envSpeed`), holds its breath for `breathSeconds` with its head under (`breath`, refilled `breathRefill` x faster out
+of it; not in boss caves), then loses `drownDamagePerSecond` of max health a second (death cause `drowned`); the HUD shows "Holding
+breath" / "OUT OF BREATH"; up at the surface jumps it out (`checkLeap(intent)`). Abilities Lunge / Feeding Frenzy / Crushing Bite.
+E2E: `raptor.mjs`.
 Abilities: croc Shell Guard / Lunge / Death Roll; Elder Croc Lunge / Death Roll / Crushing Bite (armor 0.3, slower); Mosa Dart / Tail Slam / Crushing Bite;
 White Shark Dart / Lunge / Feeding Frenzy (a short bite and speed boost on top of the perks); Elder Shark Lunge / Crushing Bite /
 Feeding Frenzy (tougher skin than the White Shark); Spino Lunge / Tail Slam / Feeding Frenzy (fast, armor 0.15).

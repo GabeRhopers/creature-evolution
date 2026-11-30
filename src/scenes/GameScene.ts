@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BALANCE, DEFAULT_HERO, DIFFICULTY, SPECIES, aiLevelBonus, biomeWeight, areaAt, getSpecies, isHero, setHero, tideName, tideOf, type Difficulty, type DifficultyName } from '../data';
+import { BALANCE, DEFAULT_HERO, DIFFICULTY, SPECIES, aiLevelBonus, biomeWeight, areaAt, getSpecies, isHero, landHeroOf, setHero, tideName, tideOf, type Difficulty, type DifficultyName, type LandHero } from '../data';
 import { Fish } from '../entities/Fish';
 import { PlayerController } from '../entities/PlayerController';
 import { toggleTuningPanel } from '../ui/tuning';
@@ -365,8 +365,15 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     }
     nextStartLevel = 1;
     this.stomach.reset(this.player.level);
+    const resumed = !this.menuMode && !!pendingResume;
     if (!this.menuMode && pendingResume) this.applyCheckpoint(pendingResume);
     pendingResume = null;
+    this.landHero = this.menuMode ? null : landHeroOf(this.player.species.id);
+    this.breath = this.landHero?.breathSeconds ?? 0;
+    // A land hero starts on the Home Island, and never resumes deep at sea (a run restarted after a death saves at the start).
+    if (this.landHero && (!resumed || this.player.y > BALANCE.world.surfaceY + 200)) this.placeOnHomeIsland();
+    // Saved above the water (on an island): fall onto it.
+    if (!this.menuMode && this.player.y < BALANCE.world.surfaceY) this.landState = 'air';
     this.applyPerks();
     this.applyLook();
     // A pick earned before the game was closed is offered again.
@@ -450,7 +457,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       this.guardPlayer(dt);
       if (this.landState === 'water') {
         this.player.swim(intent, dt);
-        this.checkLeap();
+        this.checkLeap(intent);
       } else this.updateOutOfWater(intent, dt);
       // Out of the water the hero is moved by updateOutOfWater alone (in small steps against the islands), not by Arcade.
       this.player.arcadeBody.moves = this.landState === 'water';
@@ -1350,7 +1357,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       const f = c.fish;
       const t = this.twistOf(this.regions.at(f.x).id);
       const big = c.isPlayer ? adult : f.species.tier >= 3;
-      f.envSpeed = big ? t.bigSlow : 1;
+      f.envSpeed = (big ? t.bigSlow : 1) * (c.isPlayer && this.landHero && this.landState === 'water' ? this.landHero.swimSpeedMul : 1);
       if (t.current && !(c.isPlayer && this.dead) && !c.guardian) f.x += t.current * dt;
       if (f.species.cloud) this.checkCloud(c, dt);
     }
@@ -2496,6 +2503,10 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   landState: 'water' | 'air' | 'land' = 'water';
   /** Seconds out of the water (drying out after `land.drySafeSeconds`). */
   dryTime = 0;
+  /** The land rules of the hero being played (the Drifter Raptor), or null for a sea hero. */
+  landHero: LandHero | null = null;
+  /** A land hero's breath left at sea (seconds). */
+  breath = 0;
 
   /** Where you can stand on an island at x (the top of its highest block there, exactly as drawn), or null over water. */
   landTopAt(x: number): number | null {
@@ -2528,12 +2539,37 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     }
   }
 
-  /** Sprinting up through the surface fast enough launches you into the air. */
-  private checkLeap(): void {
+  /** A land hero starts its run standing on the Home Island (the big flat island near the start). */
+  private placeOnHomeIsland(): void {
+    const isl = this.terrain.islands.list.find((i) => i.shape === 'home') ?? this.terrain.islands.list[0];
+    if (!isl) return;
+    const x = isl.left + isl.width / 2;
+    const top = this.terrain.islands.topAt(x) ?? BALANCE.world.surfaceY;
+    const body = this.player.arcadeBody;
+    body.reset(x, top - body.halfHeight * 0.85);
+    body.setVelocity(0, 0);
+    this.player.heading = 0;
+    this.landState = 'land';
+    this.cameras.main.centerOn(x, top);
+  }
+
+  /**
+   * Sprinting up through the surface fast enough launches you into the air. A land hero just pushes up at the surface
+   * to jump out (it is a walker: no sprint needed).
+   */
+  private checkLeap(intent?: { dirY: number }): void {
     const p = this.player;
     const body = p.arcadeBody;
     const L = BALANCE.land;
     if (this.shellTimer > 0 || this.evolveLock > 0 || p.stunned) return;
+    const lh = this.landHero;
+    if (lh && intent && intent.dirY < -0.5 && p.y - p.size <= BALANCE.world.surfaceY + 8 && body.velocity.y < 0) {
+      this.landState = 'air';
+      body.setVelocity(body.velocity.x, -lh.jumpSpeed * 0.85);
+      this.sfx.splash();
+      this.burst(p.x, BALANCE.world.surfaceY, p.size * 0.5);
+      return;
+    }
     if (!p.isSprinting || p.y - p.size > BALANCE.world.surfaceY + 16 || body.velocity.y > -L.jumpSpeed) return;
     this.landState = 'air';
     body.setVelocity(body.velocity.x, Math.max(-L.maxJumpSpeed, body.velocity.y * 1.25));
@@ -2559,7 +2595,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       // Some steering in the air (so a hop toward a higher block can get onto it).
       let vx = body.velocity.x * Math.pow(0.99, dt * 60);
       if (intent.strength > 0.2 && Math.abs(intent.dirX) > 0.3) {
-        const want = Math.sign(intent.dirX) * L.crawlSpeed * 1.5;
+        const want = Math.sign(intent.dirX) * (this.landHero ? this.landHero.walkSpeed : L.crawlSpeed * 1.5);
         if (Math.sign(vx) !== Math.sign(want) || Math.abs(vx) < Math.abs(want)) vx += (want - vx) * Math.min(1, dt * 4);
       }
       body.setVelocity(vx, body.velocity.y + L.gravity * dt);
@@ -2580,7 +2616,9 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     } else {
       // On an island: walk left and right; walls stop you; walk off the edge to fall; push up and sprint to hop.
       const dx = intent.strength > 0 ? intent.dirX * intent.strength : 0;
-      const speed = dx * L.crawlSpeed * (p.size > 40 ? 1.4 : 1);
+      const lh = this.landHero;
+      // A land hero runs (sprint = the species' sprint multiplier); sea heroes crawl.
+      const speed = lh ? dx * lh.walkSpeed * (intent.sprint ? p.species.sprintMultiplier : 1) : dx * L.crawlSpeed * (p.size > 40 ? 1.4 : 1);
       // Standing level on the ground (a straight-down landing would otherwise leave the hero pointing at the sky).
       p.heading = Math.abs(dx) > 0.1 ? (dx > 0 ? 0 : Math.PI) : Math.cos(p.heading) < 0 ? Math.PI : 0;
       const m = land.moveBox(p.x, p.y + foot, half, height, speed, 0, dt);
@@ -2589,6 +2627,10 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       if (!land.standing(m.x, m.feet, half)) {
         this.landState = 'air';
         body.setVelocity(speed, 40);
+      } else if (lh && intent.dirY < -0.5) {
+        // A land hero jumps with up (no sprint needed).
+        this.landState = 'air';
+        body.setVelocity(speed, -lh.jumpSpeed);
       } else if (intent.sprint && intent.dirY < -0.4) {
         this.landState = 'air';
         body.setVelocity(speed * 1.5, -L.hopSpeed);
@@ -2601,6 +2643,19 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   private updateDrying(dt: number): void {
     const p = this.player;
     const L = BALANCE.land;
+    const lh = this.landHero;
+    if (lh) {
+      // A land hero never dries out; at sea it holds its breath (head under the surface), then it hurts.
+      const under = this.landState === 'water' && p.y - p.size * 0.3 > BALANCE.world.surfaceY;
+      if (under) this.breath = Math.max(0, this.breath - dt);
+      else this.breath = Math.min(lh.breathSeconds, this.breath + dt * lh.breathRefill);
+      if (under && this.breath <= 0 && !this.dead && !this.arena) {
+        p.hp -= p.maxHp * lh.drownDamagePerSecond * dt;
+        if (p.hp <= 0) this.playerDied(null, 'drowned');
+      }
+      this.dryTime = 0;
+      return;
+    }
     if (this.landState === 'water') {
       this.dryTime = Math.max(0, this.dryTime - dt * 3);
       return;
