@@ -13,6 +13,7 @@ import { countInTide, factorsFor, groupSizes, outShare, rollLevel, type PeriodId
 import { openedFromSave, type GatesConfig } from '../systems/gates';
 import { GateSystem } from './GateSystem';
 import { FisherSystem } from './FisherSystem';
+import { LandLifeSystem } from './LandLifeSystem';
 import { arenaLayout, beatenFromSave, bossPerks, clampToBox, inBox, shockMul, type ArenaConfig, type ArenaLayout, type BossDef } from '../systems/bosses';
 import { makeArena, makeCaveEntrance } from '../systems/arenaArt';
 import { BossSystem } from './BossSystem';
@@ -382,6 +383,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     this.buildGates();
     this.buildBosses();
     this.buildFisher();
+    this.buildLandLife();
     if (BOT_MODE) {
       this.bot = new PlayerBot(this);
       playtestLog().run++;
@@ -448,6 +450,14 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       // Level changed (level up, checkpoint, test tools): refresh the head start and perks.
       if (this.player.level !== this.modsLevel || this.twistKeyNow() !== this.twistKey) this.applyPerks();
       const intent = this.bot ? this.bot.read(dt) : this.controller.read();
+      // The touch joystick reports its direction as the knob's offset in pixels (dirX 60, not 1): swimming only uses the
+      // angle, but walking and jumping on land multiply by it, which flung a land hero across the island (Nov 30). Make
+      // it a unit direction for everyone.
+      const dirLen = Math.hypot(intent.dirX, intent.dirY);
+      if (dirLen > 1) {
+        intent.dirX /= dirLen;
+        intent.dirY /= dirLen;
+      }
       // Tucked in the shell, or mid-evolution: hold still.
       if (this.shellTimer > 0 || this.evolveLock > 0) {
         intent.strength = 0;
@@ -531,6 +541,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     this.loopWorld();
     if (!this.dead && !this.menuMode) this.gates.update(dt);
     this.fisher.update(dt);
+    this.landLife.update(dt);
     this.playerHidden = this.inKelp(this.player);
     this.updateVents(dt);
 
@@ -1284,6 +1295,32 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   // ---------------------------------------------------------------- the Fisher Ape
 
   fisher!: FisherSystem;
+  landLife!: LandLifeSystem;
+
+  /** Chickens and friends on the islands, and air spots under the water (src/scenes/LandLifeSystem.ts). */
+  private buildLandLife(): void {
+    this.landLife = new LandLifeSystem({
+      scene: this,
+      islands: this.terrain.islands.list,
+      surfaceY: BALANCE.world.surfaceY,
+      seabedTop: this.seabedTop,
+      worldWidth: BALANCE.world.width,
+      isSolid: (x, y, r) => this.terrain.isSolid(x, y, r),
+      player: () => this.player,
+      landHero: () => !!this.landHero && !this.menuMode,
+      bubbles: (x, y, size) => this.burst(x, y, size),
+      eat: (share, x, y, name) => {
+        const p = this.player;
+        const xp = Math.max(1, Math.round(p.xpNeeded * share));
+        this.burst(x, y, 14);
+        this.sfx.gulp(p.size * 0.6);
+        p.playBite();
+        this.stats.fish++;
+        this.hud.popup(name, x, y - 30, false, '#feae34');
+        this.gainXp(xp, x, y, true);
+      },
+    });
+  }
 
   private buildFisher(): void {
     const sc = this;
@@ -1761,6 +1798,9 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     if (target) {
       if (isP) this.playerBites++;
       this.bite(attacker, target, mul, true, charge >= 1);
+    } else if (isP && this.landState !== 'water' && this.landLife.biteAt(a.mouthPoint().x, a.mouthPoint().y, a.mouthRadius(true) + a.size * 0.4)) {
+      // Out of the water: the jaws close on a chicken, lizard, crab or penguin.
+      this.playerBites++;
     } else if (isP && !this.breakMeatAtMouth()) {
       this.sfx.dash();
     }
@@ -2565,7 +2605,8 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     const lh = this.landHero;
     if (lh && intent && intent.dirY < -0.5 && p.y - p.size <= BALANCE.world.surfaceY + 8 && body.velocity.y < 0) {
       this.landState = 'air';
-      body.setVelocity(body.velocity.x, -lh.jumpSpeed * 0.85);
+      this.jumpReady = false; // let go of up before the next jump on land
+      body.setVelocity(Phaser.Math.Clamp(body.velocity.x, -lh.airSpeedMax, lh.airSpeedMax), -lh.jumpSpeed * 0.85);
       this.sfx.splash();
       this.burst(p.x, BALANCE.world.surfaceY, p.size * 0.5);
       return;
@@ -2598,7 +2639,10 @@ export class GameScene extends Phaser.Scene implements AIWorld {
         const want = Math.sign(intent.dirX) * (this.landHero ? this.landHero.walkSpeed : L.crawlSpeed * 1.5);
         if (Math.sign(vx) !== Math.sign(want) || Math.abs(vx) < Math.abs(want)) vx += (want - vx) * Math.min(1, dt * 4);
       }
-      body.setVelocity(vx, body.velocity.y + L.gravity * dt);
+      const lhA = this.landHero;
+      // A land hero falls faster (a short hop) and never drifts faster than airSpeedMax sideways.
+      if (lhA) vx = Phaser.Math.Clamp(vx, -lhA.airSpeedMax, lhA.airSpeedMax);
+      body.setVelocity(vx, body.velocity.y + (lhA ? lhA.gravity : L.gravity) * dt);
       p.heading = Math.atan2(body.velocity.y, body.velocity.x || 0.001);
       const m = land.moveBox(p.x, p.y + foot, half, height, body.velocity.x, body.velocity.y, dt);
       body.reset(m.x, m.feet - foot);
@@ -2627,11 +2671,13 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       if (!land.standing(m.x, m.feet, half)) {
         this.landState = 'air';
         body.setVelocity(speed, 40);
-      } else if (lh && intent.dirY < -0.5) {
-        // A land hero jumps with up (no sprint needed).
+      } else if (lh && this.jumpPressed(intent)) {
+        // A land hero jumps with a fresh, clear push up (no sprint needed). Holding the stick a little up while walking
+        // never jumps, and holding up jumps once, not over and over.
         this.landState = 'air';
-        body.setVelocity(speed, -lh.jumpSpeed);
-      } else if (intent.sprint && intent.dirY < -0.4) {
+        body.setVelocity(Phaser.Math.Clamp(speed, -lh.airSpeedMax, lh.airSpeedMax), -lh.jumpSpeed);
+      } else if (!lh && intent.sprint && intent.dirY < -0.4) {
+        // Sea heroes hop with sprint + up (a land hero jumps above, once per push).
         this.landState = 'air';
         body.setVelocity(speed * 1.5, -L.hopSpeed);
       }
@@ -2639,6 +2685,21 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     p.pose(dt);
   }
 
+  /** Up was let go since the last jump (a land hero jumps once per push). */
+  private jumpReady = true;
+  /** A fresh push mostly upward: the stick or keys point up more than sideways. */
+  private jumpPressed(intent: { dirX: number; dirY: number; strength: number }): boolean {
+    const up = intent.strength > 0.3 && intent.dirY < -0.7 && -intent.dirY > Math.abs(intent.dirX);
+    if (!up) {
+      if (intent.dirY > -0.3 || intent.strength <= 0.3) this.jumpReady = true;
+      return false;
+    }
+    if (!this.jumpReady) return false;
+    this.jumpReady = false;
+    return true;
+  }
+
+  private airPopT = 0;
   /** Out of the water you dry out: harmless for a few seconds, then it hurts. */
   private updateDrying(dt: number): void {
     const p = this.player;
@@ -2647,8 +2708,17 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     if (lh) {
       // A land hero never dries out; at sea it holds its breath (head under the surface), then it hurts.
       const under = this.landState === 'water' && p.y - p.size * 0.3 > BALANCE.world.surfaceY;
-      if (under) this.breath = Math.max(0, this.breath - dt);
+      // In an air spot's bubbles it breathes (`landLife.air.refillPerSecond`), even deep down.
+      const air = under ? this.landLife.airAt(p.x, p.y) : null;
+      if (air) {
+        if (this.breath < lh.breathSeconds - 1 && this.airPopT <= 0) {
+          this.hud.popup('Air!', p.x, p.y - p.size * 1.5, false, '#8fd3ff');
+          this.airPopT = 2;
+        }
+        this.breath = Math.min(lh.breathSeconds, this.breath + dt * this.landLife.cfg.air.refillPerSecond);
+      } else if (under) this.breath = Math.max(0, this.breath - dt);
       else this.breath = Math.min(lh.breathSeconds, this.breath + dt * lh.breathRefill);
+      this.airPopT -= dt;
       if (under && this.breath <= 0 && !this.dead && !this.arena) {
         p.hp -= p.maxHp * lh.drownDamagePerSecond * dt;
         if (p.hp <= 0) this.playerDied(null, 'drowned');

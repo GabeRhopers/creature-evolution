@@ -42,7 +42,7 @@ jobs:
           - shard: saves
             suites: stages framework roundtrip save_e2e perks slots studio_save sargasso
           - shard: heroes
-            suites: mosa shark fang elder skins spino raptor
+            suites: mosa shark fang elder skins spino raptor raptor_touch land_life
           - shard: creatures and fights
             suites: crab enemies creatures tides stomach areas enemy_settings hud spawn_factors trench crowd kelp bite_timeline fisher
           - shard: controls

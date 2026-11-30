@@ -30,3 +30,6 @@ read the license file inside its download and add a row here.
 
 ## Palette
 - **Endesga 32** by ENDESGA (https://lospec.com/palette-list/endesga-32): the shared color palette for all pixel art in the game and Sprite Studio.
+
+## Land critters
+- Chicken, lizard, beach crab, penguin and the air bubble: original pixel art drawn in code for this game (`src/systems/landCritterArt.ts`, Nov 30).
