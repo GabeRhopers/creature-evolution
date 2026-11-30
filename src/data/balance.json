@@ -2,21 +2,22 @@
   "playerSpecies": "crocodile",
   "world": {
     "width": 114000,
-    "height": 6020,
-    "_height": "Bottom of the world (px). The water runs from surfaceY to height - seabedDepth (5640 px since v0.69, twice the old 2820). Depth bands, species depths and seamount tops are shares of the water, so they follow it.",
+    "height": 6188,
+    "_height": "Bottom of the world (px). The water runs from surfaceY to height - seabedDepth (5640 px since v0.69, twice the old 2820; surfaceY 288 and height 6188 since v0.71). Depth bands, species depths and seamount tops are shares of the water, so they follow it.",
     "startX": 4500,
     "_startX": "Where a new run starts (the middle of the Coral Sea). The world loops: x = 0 and x = width are the same place.",
     "loopOverlap": 3600,
     "_loopOverlap": "Scenery within this many px of the world's edges is copied past the other edge, so the loop is seamless at every zoom.",
     "populationScale": 8.2,
     "_populationScale": "Reef fish counts (balance population) are multiplied by this for the whole world. Scaled with the sea (114000 px) to keep the same density; fish far from the player sleep (ai.sleepDistance), so only the nearby ones cost time.",
-    "surfaceY": 120,
+    "surfaceY": 288,
+    "_surfaceY": "Height of the sky strip (px), a multiple of the 32 px island block. 288 since v0.71 so islands can stand up to 8 blocks above the water and land creatures can jump.",
     "seabedDepth": 260,
     "rockCount": 329,
     "kelpPatches": 215
   },
   "terrain": {
-    "_comment": "Shape of the sea. Ground: sand dunes everywhere, rocky ridges, and seamounts whose flat tops (top = share of the water, 0 surface, 1 seabed) reach into the Reef with coral gardens. Islands break the surface; their sandbank (depth, px) is solid and their mangrove roots (rootsDepth) are a hiding place. Structures float mid-water (y = share of the water): a rock is solid all round, a shelf is one-way (swim up through it, rest on top). Placed by tools/structures/place.mts. Keep the player start (world center) clear.",
+    "_comment": "Shape of the sea. Ground: sand dunes everywhere, rocky ridges, and seamounts whose flat tops (top = share of the water, 0 surface, 1 seabed) reach into the Reef with coral gardens. Islands are built from 32 px blocks laid out by templates (islandShapes: rows of # and ., water = the first row under the surface; tools/islands/make_shapes.py); blocks are solid underwater and the ground on land; roots under sand and mangrove islands (rootsDepth) are a hiding place. Structures float mid-water (y = share of the water): a rock is solid all round, a shelf is one-way (swim up through it, rest on top). Placed by tools/structures/place.mts. Keep the player start (world center) clear.",
     "dunes": {
       "amplitude": 70,
       "wavelength": 900
@@ -320,282 +321,176 @@
         "top": 0.55
       }
     ],
-    "islands": [
-      {
-        "x": 1300,
-        "width": 700,
-        "depth": 170
+    "islandShapes": {
+      "small": {
+        "water": 2,
+        "rows": [
+          "..##########..",
+          "##############",
+          "##############",
+          "##############",
+          "##############",
+          ".############.",
+          "....######...."
+        ]
       },
-      {
-        "x": 3500,
-        "width": 520,
-        "depth": 130
+      "medium": {
+        "water": 3,
+        "rows": [
+          "....##############....",
+          "..##################..",
+          "######################",
+          "######################",
+          "######################",
+          "######################",
+          ".####################.",
+          "...################...",
+          "......##########......"
+        ]
       },
-      {
-        "x": 5900,
-        "width": 820,
-        "depth": 200
+      "large": {
+        "water": 4,
+        "rows": [
+          "............######............",
+          "......##################......",
+          "...########################...",
+          "##############################",
+          "##############################",
+          "##############################",
+          "##############################",
+          ".############################.",
+          "...########################...",
+          "......##################......",
+          ".........############........."
+        ]
       },
-      {
-        "x": 7950,
-        "width": 600,
-        "depth": 150
+      "home": {
+        "water": 3,
+        "rows": [
+          "......######################################......",
+          "...############################################...",
+          "##################################################",
+          "##################################################",
+          "##################################################",
+          "##################################################",
+          ".################################################.",
+          "...############################################...",
+          "........##################################........",
+          "...............####################..............."
+        ]
       },
-      {
-        "x": 12700,
-        "width": 520,
-        "depth": 140
+      "peak": {
+        "water": 7,
+        "rows": [
+          "......######......",
+          ".....#######......",
+          "....##########....",
+          "...############...",
+          "...#############..",
+          ".################.",
+          "#################.",
+          "##################",
+          "##################",
+          "##################",
+          "##################",
+          "##################",
+          "##################",
+          "##################",
+          "##################",
+          ".################.",
+          "..##############..",
+          "...############...",
+          "......######......"
+        ]
       },
-      {
-        "x": 14300,
-        "width": 620,
-        "depth": 150
+      "crater": {
+        "water": 5,
+        "rows": [
+          "........##....##........",
+          "......############......",
+          "....################....",
+          "..####################..",
+          "########################",
+          "########################",
+          "########################",
+          "########################",
+          "########################",
+          ".######################.",
+          "..####################..",
+          "....################....",
+          "........########........"
+        ]
       },
-      {
-        "x": 16050,
-        "width": 600,
-        "depth": 150
+      "mangrove": {
+        "water": 2,
+        "rows": [
+          ".........##.........",
+          "..################..",
+          "####################",
+          "####################",
+          "####################",
+          "####################",
+          ".##################.",
+          "...##############...",
+          "......########......"
+        ]
       },
-      {
-        "x": 18100,
-        "width": 820,
-        "depth": 200
-      },
-      {
-        "x": 20500,
-        "width": 520,
-        "depth": 130
-      },
-      {
-        "x": 22700,
-        "width": 700,
-        "depth": 170
-      },
-      {
-        "x": 25089,
-        "width": 500,
-        "depth": 220,
-        "style": "mangrove"
-      },
-      {
-        "x": 26333,
-        "width": 700,
-        "depth": 260,
-        "style": "mangrove"
-      },
-      {
-        "x": 27656,
-        "width": 450,
-        "depth": 200,
-        "style": "mangrove"
-      },
-      {
-        "x": 28900,
-        "width": 800,
-        "depth": 280,
-        "style": "mangrove"
-      },
-      {
-        "x": 30144,
-        "width": 500,
-        "depth": 220,
-        "style": "mangrove"
-      },
-      {
-        "x": 31856,
-        "width": 500,
-        "depth": 220,
-        "style": "mangrove"
-      },
-      {
-        "x": 33100,
-        "width": 800,
-        "depth": 280,
-        "style": "mangrove"
-      },
-      {
-        "x": 34344,
-        "width": 450,
-        "depth": 200,
-        "style": "mangrove"
-      },
-      {
-        "x": 54900,
-        "width": 700,
-        "depth": 240,
-        "style": "volcano"
-      },
-      {
-        "x": 57900,
-        "width": 900,
-        "depth": 300,
-        "style": "volcano"
-      },
-      {
-        "x": 60600,
-        "width": 620,
-        "depth": 220,
-        "style": "volcano"
-      },
-      {
-        "x": 62500,
-        "width": 520,
-        "depth": 200,
-        "style": "volcano"
-      },
-      {
-        "x": 63500,
-        "width": 520,
-        "depth": 200,
-        "style": "volcano"
-      },
-      {
-        "x": 65400,
-        "width": 620,
-        "depth": 220,
-        "style": "volcano"
-      },
-      {
-        "x": 68100,
-        "width": 900,
-        "depth": 300,
-        "style": "volcano"
-      },
-      {
-        "x": 71100,
-        "width": 700,
-        "depth": 240,
-        "style": "volcano"
-      },
-      {
-        "x": 99244,
-        "width": 600,
-        "depth": 320,
-        "style": "iceberg"
-      },
-      {
-        "x": 100200,
-        "width": 500,
-        "depth": 260,
-        "style": "iceberg"
-      },
-      {
-        "x": 101467,
-        "width": 900,
-        "depth": 420,
-        "style": "iceberg"
-      },
-      {
-        "x": 102750,
-        "width": 600,
-        "depth": 320,
-        "style": "iceberg"
-      },
-      {
-        "x": 103778,
-        "width": 700,
-        "depth": 360,
-        "style": "iceberg"
-      },
-      {
-        "x": 104844,
-        "width": 400,
-        "depth": 240,
-        "style": "iceberg"
-      },
-      {
-        "x": 105550,
-        "width": 500,
-        "depth": 260,
-        "style": "iceberg"
-      },
-      {
-        "x": 106450,
-        "width": 500,
-        "depth": 260,
-        "style": "iceberg"
-      },
-      {
-        "x": 107156,
-        "width": 400,
-        "depth": 240,
-        "style": "iceberg"
-      },
-      {
-        "x": 108222,
-        "width": 700,
-        "depth": 360,
-        "style": "iceberg"
-      },
-      {
-        "x": 109250,
-        "width": 600,
-        "depth": 320,
-        "style": "iceberg"
-      },
-      {
-        "x": 110533,
-        "width": 900,
-        "depth": 420,
-        "style": "iceberg"
-      },
-      {
-        "x": 111800,
-        "width": 500,
-        "depth": 260,
-        "style": "iceberg"
-      },
-      {
-        "x": 112756,
-        "width": 600,
-        "depth": 320,
-        "style": "iceberg"
-      },
-      {
-        "x": 91400,
-        "width": 640,
-        "depth": 150
-      },
-      {
-        "x": 73500,
-        "width": 2600,
-        "depth": 850,
-        "style": "cave"
-      },
-      {
-        "x": 75700,
-        "width": 2600,
-        "depth": 850,
-        "style": "cave"
-      },
-      {
-        "x": 77900,
-        "width": 2600,
-        "depth": 850,
-        "style": "cave"
-      },
-      {
-        "x": 80100,
-        "width": 2600,
-        "depth": 850,
-        "style": "cave"
-      },
-      {
-        "x": 82300,
-        "width": 2400,
-        "depth": 850,
-        "style": "cave"
-      },
-      {
-        "x": 9700,
-        "width": 620,
-        "depth": 150
-      },
-      {
-        "x": 11300,
-        "width": 520,
-        "depth": 140
+      "roof": {
+        "water": 1,
+        "rows": [
+          "...############################################################################...",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          "##################################################################################",
+          ".#################################################################################",
+          "..##############################################################################..",
+          "..##############################################################################..",
+          "..##############################################################################..",
+          "..##############################################################################..",
+          "..##############################################################################..",
+          "...#.######.#.#.#.####.#.#.#.######.#.#.#.####.#.#.#.######.#.#.#.####.#.#.#.#.#.."
+        ]
       }
+    },
+    "islands": [
+      { "x": 1300, "shape": "home", "style": "sand" },
+      { "x": 7950, "shape": "small", "style": "sand" },
+      { "x": 14300, "shape": "medium", "style": "sand" },
+      { "x": 20500, "shape": "large", "style": "sand" },
+      { "x": 26333, "shape": "mangrove", "style": "mangrove" },
+      { "x": 29500, "shape": "mangrove", "style": "mangrove" },
+      { "x": 33100, "shape": "mangrove", "style": "mangrove" },
+      { "x": 47000, "shape": "small", "style": "sand" },
+      { "x": 57900, "shape": "crater", "style": "volcano" },
+      { "x": 63500, "shape": "crater", "style": "volcano" },
+      { "x": 68100, "shape": "crater", "style": "volcano" },
+      { "x": 73500, "shape": "roof", "style": "cave" },
+      { "x": 75700, "shape": "roof", "style": "cave" },
+      { "x": 77900, "shape": "roof", "style": "cave" },
+      { "x": 80100, "shape": "roof", "style": "cave" },
+      { "x": 82300, "shape": "roof", "style": "cave" },
+      { "x": 91400, "shape": "medium", "style": "sand" },
+      { "x": 101467, "shape": "peak", "style": "iceberg" },
+      { "x": 104844, "shape": "peak", "style": "iceberg" },
+      { "x": 108222, "shape": "peak", "style": "iceberg" },
+      { "x": 111800, "shape": "peak", "style": "iceberg" }
     ],
     "rootsDepth": 120,
     "structures": [
@@ -1210,7 +1105,7 @@
     "floats": [
       {
         "kind": "rowboat",
-        "x": 2000
+        "x": 2400
       },
       {
         "kind": "bottle",

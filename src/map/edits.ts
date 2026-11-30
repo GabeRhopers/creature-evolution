@@ -27,7 +27,6 @@ export const editable = (kind: ThingKind) => kind in LIST_OF;
 
 /** Safe ranges for the size sliders (a bit wider than anything shipped). */
 export const LIMITS = {
-  island: { width: [200, 4000], size: [60, 1000] },
   seamount: { width: [400, 6000], size: [0.15, 0.95] },
   ridge: { width: [200, 3000], size: [40, 600] },
   scenery: { scale: [0.4, 3] },
@@ -96,7 +95,7 @@ export function moveThing(L: MapLists, id: string, x: number, worldW: number): M
   return n;
 }
 
-export interface SizeChange { width?: number; size?: number; scale?: number; style?: string }
+export interface SizeChange { width?: number; size?: number; scale?: number; style?: string; shape?: string }
 /** Resize a thing: width, and size (island depth, seamount top share, ridge height) or a scenery piece's scale; island style. */
 export function resizeThing(L: MapLists, id: string, c: SizeChange): MapLists {
   const { kind, key } = parseId(id);
@@ -104,8 +103,8 @@ export function resizeThing(L: MapLists, id: string, c: SizeChange): MapLists {
   const i = +key;
   if (kind === 'island' && n.islands[i]) {
     const t = n.islands[i];
-    if (c.width !== undefined) t.width = round(clamp(c.width, LIMITS.island.width), 10);
-    if (c.size !== undefined) t.depth = round(clamp(c.size, LIMITS.island.size), 5);
+    // Islands are block templates: pick another template (the names come from balance.json islandShapes).
+    if (c.shape !== undefined && /^[\w-]{1,30}$/.test(c.shape)) t.shape = c.shape;
     if (c.style !== undefined && (ISLAND_STYLES as readonly string[]).includes(c.style)) {
       if (c.style === 'sand') delete t.style; else t.style = c.style as IslandDef['style'];
     }
@@ -146,7 +145,8 @@ export function addThing(L: MapLists, c: AddChoice, x: number, worldW: number): 
   const n = copy(L);
   const nx = Math.round(((x % worldW) + worldW) % worldW);
   if (c.kind === 'island') {
-    const t: IslandDef = { x: nx, width: 700, depth: 200 };
+    const shape = c.label === 'mangrove' ? 'mangrove' : c.label === 'iceberg' ? 'peak' : c.label === 'volcano' ? 'crater' : 'medium';
+    const t: IslandDef = { x: nx, shape };
     if (c.label !== 'sand') t.style = c.label as IslandDef['style'];
     return { lists: n, id: `island:${n.islands.push(t) - 1}` };
   }
@@ -207,7 +207,7 @@ function checkLists(raw: unknown): Partial<MapLists> {
     const a = L[k];
     if (Array.isArray(a) && a.every((o) => okX(o) && ok(o))) (lists as Record<string, unknown>)[k] = a;
   };
-  arr('islands', (o) => isNum(o.width) && isNum(o.depth));
+  arr('islands', (o) => typeof o.shape === 'string'); // pre-v0.71 islands (width/depth) are dropped: the list stays the Original's
   arr('seamounts', (o) => isNum(o.width) && isNum(o.top));
   arr('ridges', (o) => isNum(o.width) && isNum(o.height));
   arr('pieces', (o) => typeof o.kind === 'string');

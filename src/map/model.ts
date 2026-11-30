@@ -2,6 +2,7 @@
 // (regions, seabed shapes, islands, scenery, floats, gates, cave entrances, the start), and the checks that warn about a
 // layout that would break the game. The same Terrain class the game uses draws the seabed, so what the map shows is what
 // you swim through. Unit tested in tests/map.test.ts.
+import { TILE } from '../systems/tileIslands';
 import { Terrain, type TerrainConfig } from '../systems/terrain';
 
 export interface MapBalance {
@@ -27,6 +28,8 @@ export interface Thing {
   width: number;
   /** Island: depth below the surface; seamount: top as a share of the water; ridge: height above the seabed. */
   size?: number;
+  /** Island: its block template. */
+  shape?: string;
 }
 
 export interface MapModel {
@@ -42,9 +45,10 @@ export function buildMap(b: MapBalance): MapModel {
   const width = b.world.width;
   const surfaceY = b.world.surfaceY;
   const seabedTop = b.world.height - b.world.seabedDepth;
-  const terrain = new Terrain(b.terrain as TerrainConfig, width, surfaceY, seabedTop);
+  const terrain = new Terrain(b.terrain as unknown as TerrainConfig, width, surfaceY, seabedTop);
   const things: Thing[] = [];
-  b.terrain.islands.forEach((t, i) => things.push({ id: `island:${i}`, kind: 'island', label: t.style ?? 'sand', x: t.x, width: t.width, size: t.depth }));
+  // Islands are built from blocks: their size comes from the template (center = the blocks' middle, which snaps to the grid).
+  terrain.islands.list.forEach((t) => things.push({ id: `island:${t.index}`, kind: 'island', label: t.style, x: t.left + t.width / 2, width: t.width, size: (t.rows - t.above) * TILE, shape: t.shape }));
   b.terrain.seamounts.forEach((t, i) => things.push({ id: `seamount:${i}`, kind: 'seamount', label: 'seamount', x: t.x, width: t.width, size: t.top }));
   b.terrain.ridges.forEach((t, i) => things.push({ id: `ridge:${i}`, kind: 'ridge', label: 'ridge', x: t.x, width: t.width, size: t.height }));
   (b.terrain.structures ?? []).forEach((t, i) => things.push({ id: `structure:${i}`, kind: 'structure', label: t.kind === 'rock' ? 'rock outcrop' : 'shelf', x: t.x, width: t.width, size: t.y }));
@@ -122,9 +126,10 @@ export function mapChecks(m: MapModel): MapIssue[] {
       out.push({ level: 'error', text: `${s.cave ?? s.name} is too deep for a level ${s.level} ${stage.name.toLowerCase()} (${Math.round(depth * 100)}% down, it can reach ${Math.round(stage.maxDepth * 100)}%)`, x: s.entranceX, thing: `cave:${s.id}` });
   }
   // Islands: leave a passage of water under them (cave rocks roof the Trench on purpose: same check, they keep a passage too).
-  b.terrain.islands.forEach((isl, i) => {
+  terrain.islands.list.forEach((isl) => {
+    const i = isl.index;
     let narrow = Infinity, at = isl.x;
-    for (let x = isl.x - isl.width / 2; x <= isl.x + isl.width / 2; x += 20) {
+    for (let x = isl.left; x <= isl.left + isl.width; x += 20) {
       const c = terrain.ceilAt(x);
       if (!isFinite(c)) continue;
       const room = terrain.groundAt(x) - c;
@@ -134,11 +139,11 @@ export function mapChecks(m: MapModel): MapIssue[] {
       out.push({ level: narrow <= 0 ? 'error' : 'warn', text: `Under the ${isl.style ?? 'sand'} island only ${Math.max(0, Math.round(narrow))} px of water is left`, x: at, thing: `island:${i}` });
   });
   // Islands overlapping each other (cave rocks overlap on purpose: together they roof the Trench).
-  const isl = b.terrain.islands.map((t, i) => ({ ...t, i })).sort((a, c) => a.x - c.x);
+  const isl = terrain.islands.list.map((t) => ({ ...t, i: t.index })).sort((a, c) => a.left - c.left);
   for (let i = 1; i < isl.length; i++) {
     const a = isl[i - 1], c = isl[i];
     if (a.style === 'cave' && c.style === 'cave') continue;
-    if (c.x - c.width / 2 < a.x + a.width / 2) out.push({ level: 'warn', text: `Two islands overlap (${a.style ?? 'sand'} and ${c.style ?? 'sand'})`, x: (a.x + c.x) / 2, thing: `island:${c.i}` });
+    if (c.left < a.left + a.width) out.push({ level: 'warn', text: `Two islands overlap (${a.style ?? 'sand'} and ${c.style ?? 'sand'})`, x: (a.x + c.x) / 2, thing: `island:${c.i}` });
   }
   // Big scenery pieces drawn over each other (small ones like chests, cannons and vents sit next to them on purpose).
   const sc = b.scenery.pieces.map((t, i) => ({ ...t, i, w: FOOTPRINT[t.kind] ?? 0 })).filter((t) => t.w >= 250).sort((a, c) => a.x - c.x);

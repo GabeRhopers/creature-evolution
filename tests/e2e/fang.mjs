@@ -20,9 +20,12 @@ const play=async(hero)=>{ await p.click(`[data-hero="${hero}"]`); await p.waitFo
 const home=async()=>{ await G(()=>window.game.scene.getScene('Game').goHome()); await waitFor(()=>!!document.querySelector('[data-hero]')?.offsetParent, 15000); await p.waitForTimeout(800); };
 /** Leap from beside an island and wait to land; then crawl a little. */
 const leap=async(style)=>{
-  const isl = await G((style)=>{const g=window.game.scene.getScene('Game'); const i=g.terrain.cfg.islands.find((x)=>(x.style??'sand')===style); return {x:i.x, w:i.width, surface:g.terrain.surfaceY};}, style);
-  await G((isl)=>{const g=window.game.scene.getScene('Game'); g.player.invulnTimer=1e9; const pl=g.player; pl.setPosition(isl.x-isl.w/2-80, isl.surface+24); pl.body.setVelocity(340,-560); pl.isSprinting=true; g.checkLeap();}, isl);
+  const isl = await G((style)=>{const g=window.game.scene.getScene('Game'); const i=g.terrain.islands.list.find((x)=>x.style===style); return {left:i.left, surface:g.terrain.surfaceY};}, style);
+  // Steer toward the island in the air (holding right), like a player: a big hero's leap can brush the island's side first.
+  await p.keyboard.down('ArrowRight');
+  await G((isl)=>{const g=window.game.scene.getScene('Game'); g.player.invulnTimer=1e9; const pl=g.player; pl.setPosition(isl.left-80, isl.surface+24); pl.body.setVelocity(340,-560); pl.isSprinting=true; g.checkLeap();}, isl);
   const landed = await waitFor(()=>window.game.scene.getScene('Game').landState==='land', 20000);
+  await p.keyboard.up('ArrowRight');
   const f0 = await G(()=>window.game.loop.frame);
   await p.keyboard.down('ArrowRight'); await p.waitForTimeout(1500); await p.keyboard.up('ArrowRight');
   await G(()=>{window.game.scene.getScene('Game').dryTime=0;});

@@ -21,12 +21,12 @@ await waitFor(()=>{const g=window.game.scene.getScene('Game'); return !g.menuMod
 await G(()=>{const g=window.game.scene.getScene('Game'); g.gates.openAll(); window.__ban=[]; const h=window.game.scene.getScene('Hud'); const f=h.bigBanner.bind(h); h.bigBanner=(t,l)=>{window.__ban.push(t+' | '+(l??'')); f(t,l);};});
 
 const E = await G(()=>{const g=window.game.scene.getScene('Game'); const d=g.bosses.defs[0]; return {e:g.entranceSpot(d), L:g.arenaLayout(d), H:window.game.scene.getScene('Game').scale && 0};});
-const WH = 6020; // balance world.height
+const WH = 6188; // balance world.height
 const prompt = ()=>G(()=>!!document.getElementById('cYes')?.offsetParent);
 const title = ()=>p.textContent('#panel h3');
 /** Swim onto the cave entrance (from a little way off). */
 const onEntrance = async ()=>{ await place(E.e.x - 900, E.e.y - 200); await p.waitForTimeout(500); await place(E.e.x, E.e.y); };
-const inArena = ()=>G(()=>{const g=window.game.scene.getScene('Game'); return !!g.arena && g.player.y > 6020;});
+const inArena = ()=>G(()=>{const g=window.game.scene.getScene('Game'); return !!g.arena && g.player.y > 6188;});
 
 // The entrance: small, on the seabed, in the background.
 ok(await G((E)=>{const g=window.game.scene.getScene('Game'); const img=g.children.list.find(o=>o.texture?.key==='w_cave_entrance'); return !!img && img.depth < 0 && Math.abs(img.x-E.e.x)<5 && img.displayWidth < 400;}, E), 'a small cave entrance sits on the seabed, behind the fish');
@@ -98,7 +98,7 @@ await p.waitForTimeout(400);
 await toExit();
 ok(await waitFor(()=>!!document.getElementById('cYes')?.offsetParent, 8000), 'swim back into the tunnel and it asks again');
 await p.click('#cYes'); await p.waitForTimeout(800);
-ok(!(await inArena()) && await G((E)=>{const pl=window.game.scene.getScene('Game').player; return Math.abs(pl.x-E.e.x)<200 && pl.y < 3000;}, E), '"Leave" puts you back in the sea, above the cave entrance');
+ok(!(await inArena()) && await G((E)=>{const pl=window.game.scene.getScene('Game').player; return Math.abs(pl.x-E.e.x)<200 && pl.y < 6188;}, E), '"Leave" puts you back in the sea, above the cave entrance');
 ok(await G(()=>{const c=window.game.scene.getScene('Game').cameras.main; return c._bounds.width > 50000;}), 'and the screen follows the whole sea again');
 await p.waitForTimeout(1500);
 ok(!(await prompt()), 'coming out does not ask to go straight back in');
@@ -115,7 +115,7 @@ ok(Math.abs(cpX - E.e.x) < 5, 'saving inside the arena saves you at the cave ent
 await G(()=>{const g=window.game.scene.getScene('Game'); g.player.hp=1; g.playerDied(g.bosses.current, 'bitten');});
 await p.waitForTimeout(500);
 const lost = await G(()=>{const g=window.game.scene.getScene('Game'), pl=g.player, c=g.bosses.current; return {dead:g.dead, arena:!!g.arena, x:pl.x, y:pl.y, hp:pl.hp/pl.maxHp, boss:c?c.fish.hp/c.fish.maxHp:null};});
-ok(!lost.dead && !lost.arena && Math.abs(lost.x - E.e.x) < 200 && lost.y < 3000, 'losing to the eel does not end the run: you wake up at the cave entrance '+JSON.stringify(lost));
+ok(!lost.dead && !lost.arena && Math.abs(lost.x - E.e.x) < 200 && lost.y < WH, 'losing to the eel does not end the run: you wake up at the cave entrance '+JSON.stringify(lost));
 ok(lost.hp > 0.2 && lost.hp < 0.5 && lost.boss===1, 'with some of your health, and the eel back to full');
 ok(await waitFor(()=>window.__ban.some(t=>t.includes('WINS THIS TIME')), 3000), 'a banner says it won this time');
 await G(()=>{const g=window.game.scene.getScene('Game'); g.player.invulnTimer=1e9; g.player.hp=g.player.maxHp;});

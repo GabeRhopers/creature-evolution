@@ -1,9 +1,13 @@
 // The shape of the sea: a ground line along the bottom (dunes, rocky ridges and tall
-// seamounts that rise into the Reef) and a ceiling line under each island at the surface.
+// seamounts that rise into the Reef), islands built from blocks at the surface (tileIslands.ts)
+// and mid-water structures.
 //
 // Pure data and math (no Phaser): GameScene draws it, pushes swimmers out of it, and asks
-// it where things may spawn. Solid = below the ground line, or above an island's underside.
+// it where things may spawn. Solid = below the ground line, inside an island block, or inside a rock.
 // Layout comes from balance.json "terrain", so it is the same every run.
+
+import { TileIslands, type IslandDef, type IslandShape } from './tileIslands';
+export type { IslandDef, IslandShape } from './tileIslands';
 
 export interface SeamountDef {
   /** Center x in world px. */
@@ -18,20 +22,15 @@ export interface RidgeDef {
   /** Height above the seabed in world px. */
   height: number;
 }
-export interface IslandDef {
-  x: number;
-  width: number;
-  /** Look: sandy island with palms (default), a mangrove clump, an iceberg, a volcano, or a cave rock (flat underside: the Coral Cave's roof). */
-  style?: 'sand' | 'mangrove' | 'iceberg' | 'volcano' | 'cave';
-  /** How far the island's sandbank reaches below the surface, in world px. */
-  depth: number;
-}
 export interface TerrainConfig {
   dunes: { amplitude: number; wavelength: number };
   ridges: RidgeDef[];
   seamounts: SeamountDef[];
+  /** Islands built from blocks: center x, template name (`islandShapes`) and look. */
   islands: IslandDef[];
-  /** Mangrove roots hang this far below an island's sandbank (a hiding place, not solid). */
+  /** The block templates islands are built from. */
+  islandShapes: Record<string, IslandShape>;
+  /** Mangrove roots hang this far below an island's blocks (a hiding place, not solid). */
   rootsDepth: number;
   /** Mid-water structures: rock outcrops (solid all round) and shelves (one-way, solid from above). */
   structures?: StructureDef[];
@@ -79,10 +78,11 @@ export class Terrain {
   readonly surfaceY: number;
   readonly seabedTop: number;
   private ground: Float32Array;
-  private ceil: Float32Array;
   private kinds: Uint8Array;
   /** Highest point of the ground line (smallest y). */
   readonly highestGround: number;
+  /** The islands, built from blocks. */
+  readonly islands: TileIslands;
   /** Mid-water rocks and shelves in world px. */
   readonly structures: Structure[];
 
@@ -92,7 +92,6 @@ export class Terrain {
     this.seabedTop = seabedTop;
     const n = Math.ceil(width / STEP) + 2;
     this.ground = new Float32Array(n);
-    this.ceil = new Float32Array(n);
     this.kinds = new Uint8Array(n);
     const waterH = seabedTop - surfaceY;
     let highest = seabedTop;
@@ -128,18 +127,9 @@ export class Terrain {
       this.ground[i] = seabedTop - h;
       this.kinds[i] = kind;
       highest = Math.min(highest, this.ground[i]);
-      // Islands: the sandbank under each island is solid down to its depth.
-      let c = 0;
-      for (const isl of cfg.islands) {
-        const t = near(x, isl.x) / (isl.width / 2);
-        if (t >= 1) continue;
-        // A cave rock has a flat roof that drops steeply at its ends; other islands are rounded sandbanks.
-        const shape = isl.style === 'cave' ? Math.pow(1 - Math.pow(t, 6), 0.5) : Math.pow(1 - t * t, 0.7);
-        c = Math.max(c, isl.depth * shape * (0.95 + 0.05 * wobble(x, isl.x)));
-      }
-      this.ceil[i] = c > 0 ? surfaceY + c : -Infinity;
     }
     this.highestGround = highest;
+    this.islands = new TileIslands(cfg.islands ?? [], cfg.islandShapes ?? {}, width, surfaceY);
     this.structures = (cfg.structures ?? []).map((d) => ({
       kind: d.kind,
       x: d.x,
@@ -208,9 +198,9 @@ export class Terrain {
   groundAt(x: number): number {
     return this.sample(this.ground, x);
   }
-  /** The underside of an island at x, or -Infinity where there is no island. */
+  /** The underside of the island at x (bottom of its lowest block there), or -Infinity where there is none. */
   ceilAt(x: number): number {
-    return this.sample(this.ceil, x);
+    return this.islands.bottomAt(x);
   }
   kindAt(x: number): GroundKind {
     const k = this.kinds[Math.round(this.wrap(x) / STEP)];
@@ -223,7 +213,7 @@ export class Terrain {
 
   /** True if a circle of radius r at (x, y) overlaps the ground or an island. */
   isSolid(x: number, y: number, r = 0): boolean {
-    return y + r > this.groundAt(x) || y - r < this.ceilAt(x) || this.rockHit(x, y, r) !== null;
+    return y + r > this.groundAt(x) || this.islands.overlapsCircle(x, y, r) || (r === 0 && this.islands.solidAt(x, y)) || this.rockHit(x, y, r) !== null;
   }
 
   /**
@@ -241,15 +231,8 @@ export class Terrain {
       if (over / len > r * 3) return { x, y: g - r, nx: 0, ny: -1 };
       return { x: x + nx * (over / len), y: y + ny * (over / len), nx, ny };
     }
-    const c = this.ceilAt(x);
-    const under = c - (y - r);
-    if (isFinite(c) && under > 0) {
-      const s = (this.ceilAt(x + 8) - this.ceilAt(x - 8)) / 16;
-      const len = Math.hypot(s, 1);
-      const nx = -s / len, ny = 1 / len;
-      if (under / len > r * 3) return { x, y: c + r, nx: 0, ny: 1 };
-      return { x: x + nx * (under / len), y: y + ny * (under / len), nx, ny };
-    }
+    const isl = this.islands.resolveCircle(x, y, r);
+    if (isl) return isl;
     return this.rockHit(x, y, r);
   }
 
@@ -268,8 +251,10 @@ export class Terrain {
     for (const dx of [-margin * 0.6, margin * 0.6]) {
       if (this.groundAt(x + dx) < y + 30) ax -= Math.sign(dx) * 0.8;
     }
+    // Island blocks: away from an underside above, and from walls ahead or behind.
     const c = this.ceilAt(x);
-    if (isFinite(c) && y - c < margin) ay += 1 - Math.max(0, y - c) / margin;
+    if (isFinite(c) && y > c && y - c < margin) ay += 1 - (y - c) / margin;
+    for (const dx of [-margin * 0.6, margin * 0.6]) if (this.islands.solidAt(x + dx, y)) ax -= Math.sign(dx) * 0.8;
     // Rocks push away all round; shelves only from just above (so AI swims around, not into them).
     for (const s of this.structures) {
       const dx = this.dx(s.x, x), dy = y - s.y;
@@ -286,14 +271,16 @@ export class Terrain {
     return [ax, ay];
   }
 
-  /** Mangrove root hiding places under each island (world rectangles: x, y, w, h). */
+  /** Root hiding places under sand and mangrove islands (world rectangles: x, y, w, h), just below their blocks. */
   rootZones(): Array<[number, number, number, number]> {
-    // Icebergs and volcanoes have no roots; mangroves have a deep tangle.
-    return this.cfg.islands.filter((isl) => isl.style !== 'iceberg' && isl.style !== 'volcano' && isl.style !== 'cave').map((isl) => {
-      const w = isl.width * 0.6;
-      const roots = this.cfg.rootsDepth * (isl.style === 'mangrove' ? 1.4 : 1);
-      return [isl.x - w / 2, this.surfaceY + isl.depth * 0.55, w, isl.depth * 0.45 + roots];
-    });
+    return this.islands.list
+      .filter((isl) => isl.style === 'sand' || isl.style === 'mangrove')
+      .map((isl) => {
+        const w = isl.width * 0.6;
+        const base = this.ceilAt(isl.left + isl.width / 2);
+        const roots = this.cfg.rootsDepth * (isl.style === 'mangrove' ? 1.4 : 1);
+        return [isl.left + isl.width * 0.2, (isFinite(base) ? base : this.surfaceY) - 20, w, roots + 20];
+      });
   }
 
   /** Flat-enough tops of the seamounts, for coral gardens (center x, half width, y). */

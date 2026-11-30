@@ -25,8 +25,9 @@ describe('map edits', () => {
     expect(moveThing(shipped, 'gate:root_tangle', 1, W)).toBe(shipped);
   });
   it('resizes within safe ranges and keeps the file tidy', () => {
-    let L = resizeThing(shipped, 'island:0', { width: 99999, size: 1, style: 'volcano' });
-    expect(L.islands[0]).toMatchObject({ width: 4000, depth: 60, style: 'volcano' });
+    let L = resizeThing(shipped, 'island:0', { shape: 'peak', style: 'volcano' });
+    expect(L.islands[0]).toMatchObject({ shape: 'peak', style: 'volcano' });
+    expect(resizeThing(L, 'island:0', { shape: '<bad name>' }).islands[0].shape).toBe('peak');
     L = resizeThing(L, 'island:0', { style: 'sand' });
     expect(L.islands[0].style).toBeUndefined();
     expect(resizeThing(shipped, 'seamount:0', { size: 0.0 }).seamounts[0].top).toBe(0.15);
@@ -44,10 +45,11 @@ describe('map edits', () => {
       const r = addThing(shipped, c, 50000, W);
       expect(r.id).not.toBe('');
       const m = buildMap(withLists(B, r.lists));
-      expect(m.things.find((t) => t.id === r.id)?.x).toBe(50000);
+      // Islands snap to the 32 px block grid.
+      expect(Math.abs(m.things.find((t) => t.id === r.id)!.x - 50000)).toBeLessThanOrEqual(c.kind === 'island' ? 16 : 0);
     }
     const r = addThing(shipped, { kind: 'island', label: 'iceberg' }, 1000, W);
-    expect(r.lists.islands.at(-1)).toEqual({ x: 1000, width: 700, depth: 200, style: 'iceberg' });
+    expect(r.lists.islands.at(-1)).toEqual({ x: 1000, shape: 'peak', style: 'iceberg' });
     expect(removeThing(r.lists, r.id).islands.length).toBe(shipped.islands.length);
     expect(removeThing(shipped, 'cave:electric_eel')).toBe(shipped);
   });

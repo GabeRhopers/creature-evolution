@@ -1,18 +1,11 @@
-// Pixel art for the terrain: the ground (sand dunes, rocky ridges, seamounts), islands
-// with palm trees and mangrove roots, and coral garden pieces. Same rules as worldTextures:
+// Pixel art for the terrain: the ground (sand dunes, rocky ridges, seamounts), islands built
+// from blocks (palms, mangrove bushes and roots, icebergs, volcanoes, cave rock), and coral garden pieces. Same rules as worldTextures:
 // 1 texture pixel per art pixel, Endesga 32 colors, seeded so it is the same every run.
 import type Phaser from 'phaser';
-import { add, bayer, C, canvas, px, rng } from './worldTextures';
+import { add, bayer, C, canvas, hash01, px, rng } from './worldTextures';
 import type { Terrain } from './terrain';
 import type { RegionId, Regions } from './regions';
-import { islandProfile, VOLCANO_REACH, type IslandStyle } from './islandShape';
-export { caveRockRows, volcanoRows } from './islandShape';
-export { VOLCANO_REACH };
-
-/** The solid land above the water of the island drawn here (art rows per column): the same profile the game walks on. */
-function landRows(style: IslandStyle, cx: number, width: number, depth: number, P: number, aboveRows: number, seed: number): Int16Array {
-  return islandProfile({ x: cx, width, depth, style }, 0, P, aboveRows, seed).land;
-}
+import { TILE, type IslandStyle, type TileIsland } from './tileIslands';
 
 const hex = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 
@@ -105,106 +98,6 @@ export function makeGround(scene: Phaser.Scene, prefix: string, t: Terrain, regi
   return { chunks };
 }
 
-/** An island: sand hump and palm trees above the water, a sandbank and mangrove roots below. */
-export function makeIsland(scene: Phaser.Scene, key: string, t: Terrain, cx: number, width: number, depth: number, roots: number, above: number, P: number, seed: number): void {
-  if (scene.textures.exists(key)) return;
-  const cols = Math.ceil(width / P) + 4;
-  const aboveRows = Math.floor(above / P);
-  const rows = aboveRows + Math.ceil((depth + roots) / P) + 2;
-  const [c, g] = canvas(cols, rows);
-  const r = rng(seed);
-  const left = cx - (cols * P) / 2;
-  const half = cols / 2;
-  // Underwater sandbank: follows the terrain's ceiling line exactly.
-  const bottom = (x: number) => {
-    const y = t.ceilAt(left + x * P + P / 2);
-    return isFinite(y) ? Math.round((y - t.surfaceY) / P) : -1;
-  };
-  for (let x = 0; x < cols; x++) {
-    const b = bottom(x);
-    if (b < 0) continue;
-    for (let y = 0; y <= b; y++) {
-      const fy = aboveRows + y;
-      // Lit from above: sand at the top, darker toward the shaded underside.
-      const edge = bottom(x - 1) < y || bottom(x + 1) < y;
-      const u = y / Math.max(1, b);
-      let col = y < 3 ? C.sand : u < 0.45 ? (bayer(x, y) < u ? C.sandDark : C.sand) : u < 0.8 ? (bayer(x, y) < (u - 0.45) / 0.35 ? C.clay : C.sandDark) : bayer(x, y) < (u - 0.8) / 0.2 ? C.brown : C.clay;
-      if (y > 3 && u < 0.7 && r() < 0.04) col = C.clay;
-      px(g, x, fy, edge ? C.brown : col);
-    }
-    // Hanging algae and stuck shells along the underside.
-    if (b > 2 && r() < 0.12) {
-      const len = 2 + Math.floor(r() * 5);
-      for (let k = 1; k <= len; k++) px(g, x, aboveRows + b + k, k === len ? C.leafLight : C.leaf);
-    } else if (b > 2 && r() < 0.05) px(g, x, aboveRows + b - 1, C.bone);
-  }
-  // Starfish and urchins on the sandbank.
-  const dot = (x: number, y: number, colr: string) => { if (x >= 0 && x < cols && y >= 0 && y < rows) px(g, x, y, colr); };
-  for (let i = 0; i < 3; i++) {
-    const x = Math.floor(half * 0.5 + r() * half);
-    const b = bottom(x);
-    if (b < 4) continue;
-    const y = aboveRows + b - 2;
-    if (i % 2 === 0) {
-      dot(x, y, C.coralLight); dot(x - 1, y, C.coral); dot(x + 1, y, C.coral); dot(x, y - 1, C.coral); dot(x - 1, y + 1, C.coral); dot(x + 1, y + 1, C.coral);
-    } else {
-      dot(x, y, C.plum); dot(x + 1, y, C.plum);
-      for (const [dx, dy] of [[-1, 0], [2, 0], [0, -1], [1, -1], [-1, -1], [2, -1]]) dot(x + dx, y + dy, C.bark);
-    }
-  }
-  // Mangrove roots: arching strands from the sandbank down into the water.
-  const nRoots = Math.max(4, Math.round(cols / 9));
-  for (let i = 0; i < nRoots; i++) {
-    const x0 = Math.round(half * 0.45 + r() * half * 1.1);
-    const b = bottom(x0);
-    if (b < 2) continue;
-    const len = Math.round((roots / P) * (0.5 + r() * 0.5));
-    const lean = (r() - 0.5) * 0.9;
-    for (let k = 0; k < len; k++) {
-      const x = Math.round(x0 + lean * k + Math.sin(k / 5 + i) * 1.2);
-      const y = aboveRows + b + k;
-      dot(x, y, k > len - 2 ? C.clay : C.brown);
-      dot(x + 1, y, C.bark);
-    }
-  }
-  // Above water: a sand hump with palm trees.
-  const land = landRows('sand', cx, width, depth, P, aboveRows, seed);
-  const hump = (x: number) => (x >= 0 && x < cols ? land[x] : 0);
-  for (let x = 0; x < cols; x++) {
-    const h = hump(x);
-    // Exactly the solid rows (the game stands on the top one): an outline row, a bright crest, then sand.
-    for (let k = 0; k < h; k++) px(g, x, aboveRows - 1 - k, k === h - 1 ? C.sandDark : k === h - 2 ? C.bone : k > h - 5 ? C.sand : C.sandDark);
-  }
-  // Water line across the island's base.
-  for (let x = 0; x < cols; x++) if (bottom(x) >= 0 && bayer(x, 0) < 0.5) px(g, x, aboveRows, C.cyan);
-  const palms = width > 560 ? 2 : 1;
-  for (let i = 0; i < palms; i++) {
-    const bx = Math.round(half + (palms === 1 ? 0 : (i === 0 ? -1 : 1) * half * 0.28));
-    const baseY = aboveRows - hump(bx) - 1;
-    const h = Math.min(baseY - 6, 11 + Math.floor(r() * 3));
-    const lean = i === 0 ? -1 : 1;
-    let tx = bx, ty = baseY;
-    for (let k = 0; k < h; k++) {
-      tx = bx + Math.round(lean * (k * k) / (h * 3));
-      ty = baseY - k;
-      dot(tx, ty, k % 3 === 0 ? C.bark : C.brown);
-      dot(tx + 1, ty, C.clay);
-    }
-    // Fronds: drooping arcs.
-    for (const dir of [-1, 1]) {
-      for (const lift of [0, 2]) {
-        for (let k = 1; k <= 6; k++) {
-          const fx = tx + dir * k + (dir > 0 ? 1 : 0);
-          const fy = ty - lift + Math.round((k * k) / 9);
-          dot(fx, fy, k > 4 ? C.leafLight : C.leaf);
-          dot(fx, fy + 1, C.leafDark);
-        }
-      }
-    }
-    dot(tx, ty + 1, C.brown); dot(tx + 1, ty + 1, C.bark);
-  }
-  add(scene, key, c);
-}
 
 /** A soft, dithered shadow below an island (ink, faded by the caller's alpha). */
 export function makeShadow(scene: Phaser.Scene, key: string, w: number, h: number): void {
@@ -275,238 +168,125 @@ export function makeCoral(scene: Phaser.Scene, key: string, kind: CoralKind, see
   add(scene, key, c);
 }
 
-/** Shared: the underside line of an island (rows below the surface) at art column x, or -1. */
-function undersideOf(t: Terrain, left: number, P: number) {
-  return (x: number) => {
-    const y = t.ceilAt(left + x * P + P / 2);
-    return isFinite(y) ? Math.round((y - t.surfaceY) / P) : -1;
-  };
-}
 
-/** The rows a cave rock rises above the water at u (0 center, 1 edge). Shared with GameScene.landTopAt. */
+// ---------------------------------------------------------------- islands built from blocks
+
+/** Colors of one island style: above the water, under it, the cap on exposed tops, the outline and decoration. */
+const ISLAND_LOOK: Record<IslandStyle, { body: string[]; wet: string[]; cap: string[]; wetCap: string[]; edge: string; speck: string }> = {
+  sand: { body: [C.sand, C.sandDark], wet: [C.sandDark, C.clay, C.brown], cap: [C.leafLight, C.leaf], wetCap: [C.sand, C.sandDark], edge: C.brown, speck: C.peach },
+  mangrove: { body: [C.brown, C.bark], wet: [C.bark, C.brown, C.ink], cap: [C.leaf, C.leafDark], wetCap: [C.brown, C.bark], edge: C.ink, speck: C.clay },
+  iceberg: { body: [C.white, C.mist], wet: [C.mist, C.stone, C.grey], cap: [C.white, C.white], wetCap: [C.mist, C.stone], edge: C.stone, speck: C.cyan },
+  volcano: { body: [C.slate, C.navy], wet: [C.navy, C.ink, C.ink], cap: [C.grey, C.slate], wetCap: [C.slate, C.navy], edge: C.ink, speck: C.orange },
+  cave: { body: [C.grey, C.slate], wet: [C.slate, C.navy, C.ink], cap: [C.leafDark, C.grey], wetCap: [C.grey, C.slate], edge: C.ink, speck: C.slate },
+};
+
+/** Where an island drawing goes: its top-left in world px (the drawing reaches above and below the blocks for decoration). */
+export interface IslandArt {
+  key: string;
+  x: number;
+  y: number;
+}
 
 /**
- * A cave rock (the Coral Cave's roof, the Trench's roof): a low mossy hump with a few ferns above the water, and below it a thick
- * slab of dark stone with a flat underside, wet streaks and stalactites dripping from the roof.
+ * Paint an island block by block (8x8 art px per block at P = 4): body colors by style and depth, a cap on every exposed top
+ * (grass, snow, mud), an outline on exposed sides, specks; then palms (sand), bushes and hanging roots (mangrove), a glowing
+ * crater floor (volcano). What is drawn is exactly the blocks the game collides with.
  */
-export function makeCaveRock(scene: Phaser.Scene, key: string, t: Terrain, cx: number, width: number, depth: number, above: number, P: number, seed: number): void {
-  if (scene.textures.exists(key)) return;
-  const cols = Math.ceil(width / P) + 4;
-  const aboveRows = Math.floor(above / P);
-  const rows = aboveRows + Math.ceil(depth / P) + 10;
-  const [c, g] = canvas(cols, rows);
-  // Written straight into the pixels (one fillRect per pixel is slow for a roof this big).
-  const img = g.createImageData(cols, rows);
-  const rgbOf = new Map<string, number>();
-  const px = (_g: unknown, x: number, y: number, col: string) => {
-    x = Math.round(x); y = Math.round(y);
-    if (x < 0 || y < 0 || x >= cols || y >= rows) return;
-    let v = rgbOf.get(col);
-    if (v === undefined) rgbOf.set(col, (v = parseInt(col.slice(1, 7), 16)));
-    const k = (y * cols + x) * 4;
-    img.data[k] = v >> 16; img.data[k + 1] = (v >> 8) & 255; img.data[k + 2] = v & 255; img.data[k + 3] = 255;
-  };
-  const r = rng(seed);
-  const left = cx - (cols * P) / 2;
-  const bottom = undersideOf(t, left, P);
-  const land = landRows('cave', cx, width, depth, P, aboveRows, seed);
-  const hump = (x: number) => (x >= 0 && x < cols ? land[x] : 0);
-  for (let x = 0; x < cols; x++) {
-    const h = hump(x);
-    for (let k = 0; k < h; k++) {
-      const y = aboveRows - 1 - k;
-      const edge = k === h - 1 || hump(x - 1) <= k || hump(x + 1) <= k;
-      px(g, x, y, edge ? (r() < 0.5 ? C.leaf : C.leafDark) : bayer(x, y) < 0.5 ? C.grey : C.slate);
+export function makeTileIsland(scene: Phaser.Scene, key: string, isl: TileIsland, P: number, roots: number): IslandArt {
+  const B = TILE / P; // art px per block
+  const look = ISLAND_LOOK[isl.style] ?? ISLAND_LOOK.sand;
+  const decoTop = isl.style === 'sand' ? 26 : isl.style === 'mangrove' ? 10 : 2;
+  const decoBottom = isl.style === 'mangrove' || isl.style === 'sand' ? Math.round(roots / P) : 0;
+  const w = isl.cols * B, h = isl.rows * B + decoTop + decoBottom;
+  const [c, g] = canvas(w, h);
+  const r = rng(500 + isl.index);
+  const solid = (cc: number, rr: number) => cc >= 0 && cc < isl.cols && rr >= 0 && rr < isl.rows && isl.solid[rr][cc];
+  for (let rr = 0; rr < isl.rows; rr++)
+    for (let cc = 0; cc < isl.cols; cc++) {
+      if (!solid(cc, rr)) continue;
+      const wet = rr >= isl.above;
+      const openT = !solid(cc, rr - 1), openB = !solid(cc, rr + 1), openL = !solid(cc - 1, rr), openR = !solid(cc + 1, rr);
+      const depth = wet ? (rr - isl.above) / Math.max(1, isl.rows - isl.above) : 0;
+      for (let y = 0; y < B; y++)
+        for (let x = 0; x < B; x++) {
+          const ax = cc * B + x, ay = rr * B + y;
+          let col: string;
+          const edge = (openT && y === 0) || (openB && y === B - 1) || (openL && x === 0) || (openR && x === B - 1);
+          if (edge) col = look.edge;
+          else if (openT && y <= 2) col = (wet ? look.wetCap : look.cap)[y === 1 ? 0 : 1];
+          else {
+            const pal = wet ? look.wet : look.body;
+            const k = wet ? Math.min(pal.length - 1, Math.floor(depth * pal.length + (bayer(ax, ay) - 0.5))) : bayer(ax, ay) < 0.25 ? 1 : 0;
+            col = pal[Math.max(0, k)];
+            if (hash01(ax + isl.index * 977, ay) < 0.03) col = look.speck;
+          }
+          px(g, ax, ay + decoTop, col);
+        }
     }
-    // Ferns on top.
-    if (h > 3 && r() < 0.06) for (let k = 1; k <= 3; k++) px(g, x + (k % 2), aboveRows - h - k, k === 3 ? C.leafLight : C.leaf);
-  }
-  for (let x = 0; x < cols; x++) {
-    const b = bottom(x);
-    if (b < 0) continue;
-    for (let y = 0; y <= b; y++) {
-      const edge = y === b || bottom(x - 1) < y || bottom(x + 1) < y;
-      const u = y / Math.max(1, b);
-      let col = u < 0.15 ? C.grey : u < 0.6 ? (bayer(x, y) < (u - 0.15) / 0.45 ? C.slate : C.grey) : bayer(x, y) < (u - 0.6) / 0.4 ? C.navy : C.slate;
-      if ((x * 7 + y * 3) % 23 === 0) col = C.navy;                  // pits
-      if (x % 17 === 5 && u > 0.2 && u < 0.9 && (y >> 1) % 3 === 0) col = C.stone; // wet streaks
-      px(g, x, aboveRows + y, edge ? C.ink : col);
-    }
-    // Stalactites: short dripping cones under the flat roof, with a bright drop at the tip.
-    if (b > 8 && bottom(x - 2) > 8 && bottom(x + 2) > 8 && r() < 0.12) {
-      const len = 2 + Math.floor(r() * 6);
-      for (let k = 1; k <= len; k++) {
-        px(g, x, aboveRows + b + k, k === len ? C.stone : C.slate);
-        if (k < len / 2) { px(g, x - 1, aboveRows + b + k, C.navy); px(g, x + 1, aboveRows + b + k, C.navy); }
+  // Tops above the water (for decoration).
+  const tops: Array<{ c: number; row: number }> = [];
+  for (let cc = 0; cc < isl.cols; cc++)
+    for (let rr = 0; rr < isl.rows; rr++)
+      if (solid(cc, rr)) {
+        if (rr < isl.above) tops.push({ c: cc, row: rr });
+        break;
       }
-      if (r() < 0.4) px(g, x, aboveRows + b + len + 2, C.cyan);
-    }
-  }
-  g.putImageData(img, 0, 0);
-  add(scene, key, c);
-}
-
-/** An iceberg: a jagged white peak above the water and a big blue-white body below (no roots). */
-export function makeIceberg(scene: Phaser.Scene, key: string, t: Terrain, cx: number, width: number, depth: number, above: number, P: number, seed: number): void {
-  if (scene.textures.exists(key)) return;
-  const cols = Math.ceil(width / P) + 4;
-  const aboveRows = Math.floor(above / P);
-  const rows = aboveRows + Math.ceil(depth / P) + 2;
-  const [c, g] = canvas(cols, rows);
-  const left = cx - (cols * P) / 2;
-  const bottom = undersideOf(t, left, P);
-  const half = cols / 2;
-  // Above water: a jagged peak, highest a little off center.
-  // Centered, so the game can tell where you can stand on it (GameScene.landTopAt).
-  const peakX = half;
-  const land = landRows('iceberg', cx, width, depth, P, aboveRows, seed);
-  const peak = (x: number) => (x >= 0 && x < cols ? land[x] : 0);
-  for (let x = 0; x < cols; x++) {
-    const h = peak(x);
-    for (let k = 0; k < h; k++) {
-      const y = aboveRows - 1 - k;
-      const edge = k === h - 1 || peak(x - 1) <= k || peak(x + 1) <= k;
-      px(g, x, y, edge ? C.stone : x > peakX + 2 && bayer(x, y) < 0.5 ? C.mist : C.white);
-    }
-  }
-  // Below water: the ice body (follows the terrain's ceiling line), lighter at the top, cyan streaks.
-  for (let x = 0; x < cols; x++) {
-    const b = bottom(x);
-    if (b < 0) continue;
-    for (let y = 0; y <= b; y++) {
-      const edge = y === b || bottom(x - 1) < y || bottom(x + 1) < y;
-      const u = y / Math.max(1, b);
-      let col = u < 0.3 ? C.white : u < 0.65 ? (bayer(x, y) < (u - 0.3) / 0.35 ? C.mist : C.white) : bayer(x, y) < (u - 0.65) / 0.35 ? C.stone : C.mist;
-      // Short frozen cracks, lit cyan.
-      if (y % 9 === 4 && (x + (y >> 3) * 5) % 13 < 3 && u < 0.85) col = C.cyan;
-      px(g, x, aboveRows + y, edge ? C.slate : col);
-    }
-  }
-  for (let x = 0; x < cols; x++) if (bottom(x) >= 0 && bayer(x, 0) < 0.5) px(g, x, aboveRows, C.cyan);
-  add(scene, key, c);
-}
-
-
-/** A volcanic island: a dark cone with a glowing crater, lava streaks and smoke; basalt with lava cracks below. */
-export function makeVolcano(scene: Phaser.Scene, key: string, t: Terrain, cx: number, width: number, depth: number, above: number, P: number, seed: number): void {
-  if (scene.textures.exists(key)) return;
-  const cols = Math.ceil(width / P) + 4;
-  const aboveRows = Math.floor(above / P);
-  const rows = aboveRows + Math.ceil(depth / P) + 2;
-  const [c, g] = canvas(cols, rows);
-  const r = rng(seed);
-  const left = cx - (cols * P) / 2;
-  const bottom = undersideOf(t, left, P);
-  const half = cols / 2;
-  const reach = half * VOLCANO_REACH;
-  const land = landRows('volcano', cx, width, depth, P, aboveRows, seed);
-  const cone = (x: number) => (x >= 0 && x < cols ? land[x] : 0);
-  // Two lava streams running down from the crater.
-  const streams = [half - 1 - Math.floor(r() * 2), half + 1 + Math.floor(r() * 2)];
-  for (let x = 0; x < cols; x++) {
-    const h = cone(x);
-    for (let k = 0; k < h; k++) {
-      const y = aboveRows - 1 - k;
-      const edge = k === h - 1 || cone(x - 1) <= k || cone(x + 1) <= k;
-      let col = x < half - 2 && bayer(x, y) < 0.35 ? C.grey : bayer(x, y) < 0.15 ? C.navy : C.slate;
-      // lava streams: wander outward as they run down
-      for (const [i, sx] of streams.entries()) {
-        const drift = (h - k) * (i === 0 ? -0.3 : 0.3);
-        if (Math.abs(x - (sx + drift)) < 1.3 && k > h * 0.3) col = k > h * 0.8 ? C.gold : (x + y) % 3 ? C.orange : C.red;
+  const topY = (t: { row: number }) => t.row * B + decoTop;
+  if (isl.style === 'sand') {
+    // Palms: one on every ~10 columns of high ground, trunks leaning a little.
+    for (let i = 2; i < tops.length - 2; i += 9 + Math.floor(r() * 4)) {
+      const t = tops[i];
+      const bx = t.c * B + 4, by = topY(t);
+      const lean = r() < 0.5 ? -1 : 1, tall = 16 + Math.floor(r() * 6);
+      for (let k = 0; k < tall; k++) {
+        const x = bx + Math.round(lean * (k * k) / (tall * 6));
+        px(g, x, by - k, k % 3 === 0 ? C.bark : C.brown);
+        px(g, x + 1, by - k, C.brown);
       }
-      if (edge) col = Math.abs(x - half) < reach * 0.12 ? C.yellow : C.ink;
-      px(g, x, y, col);
+      const hx = bx + Math.round(lean * tall / 6), hy = by - tall;
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1]] as const)
+        for (let k = 1; k <= 6; k++) {
+          const x = hx + dx * k, y = hy + dy * Math.round(k / 2) + (k > 3 ? k - 3 : 0);
+          if (y >= 0) px(g, x, y, k > 4 ? C.leaf : C.leafLight);
+        }
+      px(g, hx, hy + 1, C.brown);
     }
-  }
-  // Smoke above the crater.
-  const peak = aboveRows - 1 - cone(Math.floor(half));
-  for (let i = 0; i < 6; i++) {
-    const sx = Math.floor(half + (r() - 0.3) * 6), sy = peak - 1 - Math.floor(r() * 3);
-    if (sy >= 0) { px(g, sx, sy, C.stone); if (sy - 1 >= 0) px(g, sx + 1, sy - 1, C.mist); }
-  }
-  // Below water: basalt, darker with depth, with glowing cracks.
-  for (let x = 0; x < cols; x++) {
-    const b = bottom(x);
-    if (b < 0) continue;
-    for (let y = 0; y <= b; y++) {
-      const edge = y === b || bottom(x - 1) < y || bottom(x + 1) < y;
-      const u = y / Math.max(1, b);
-      let col = u < 0.35 ? C.slate : bayer(x, y) < (u - 0.35) / 0.65 ? C.navy : C.slate;
-      px(g, x, aboveRows + y, edge ? C.ink : col);
-    }
-  }
-  // A few jagged glowing cracks running down through the rock.
-  for (let k = 0; k < Math.max(3, Math.round(cols / 18)); k++) {
-    let x = 3 + Math.floor(r() * (cols - 6));
-    const b0 = bottom(x);
-    if (b0 < 6) continue;
-    let y = 2 + Math.floor(r() * (b0 * 0.4));
-    const len = 5 + Math.floor(r() * 9);
-    for (let i = 0; i < len && y < bottom(x) - 1; i++) {
-      px(g, x, aboveRows + y, i % 3 === 0 ? C.gold : i % 2 ? C.orange : C.red);
-      y++;
-      if (r() < 0.45) x += r() < 0.5 ? -1 : 1;
-    }
-  }
-  add(scene, key, c);
-}
-
-/** A mangrove clump: bushy trees above the water, a mud bank and a thick tangle of roots below. */
-export function makeMangrove(scene: Phaser.Scene, key: string, t: Terrain, cx: number, width: number, depth: number, roots: number, above: number, P: number, seed: number): void {
-  if (scene.textures.exists(key)) return;
-  const cols = Math.ceil(width / P) + 4;
-  const aboveRows = Math.floor(above / P);
-  const rows = aboveRows + Math.ceil((depth + roots) / P) + 2;
-  const [c, g] = canvas(cols, rows);
-  const r = rng(seed);
-  const left = cx - (cols * P) / 2;
-  const bottom = undersideOf(t, left, P);
-  const half = cols / 2;
-  const dot = (x: number, y: number, col: string) => { if (x >= 0 && x < cols && y >= 0 && y < rows) px(g, Math.round(x), Math.round(y), col); };
-  // Mud bank under the water.
-  for (let x = 0; x < cols; x++) {
-    const b = bottom(x);
-    if (b < 0) continue;
-    for (let y = 0; y <= b; y++) {
-      const edge = y === b || bottom(x - 1) < y || bottom(x + 1) < y;
-      const u = y / Math.max(1, b);
-      px(g, x, aboveRows + y, edge ? C.bark : u < 0.3 ? C.clay : bayer(x, y) < u ? C.bark : C.brown);
-    }
-  }
-  // Many arching prop roots (the hiding place).
-  const nRoots = Math.max(8, Math.round(cols / 5));
-  for (let i = 0; i < nRoots; i++) {
-    const x0 = Math.round(half * 0.3 + r() * half * 1.4);
-    const b = bottom(x0);
-    if (b < 1) continue;
-    const len = Math.round((roots / P) * (0.6 + r() * 0.5));
-    const lean = (r() - 0.5) * 1.2;
-    for (let k = 0; k < len; k++) {
-      const x = Math.round(x0 + lean * k + Math.sin(k / 4 + i) * 1.5);
-      dot(x, aboveRows + b + k, k > len - 2 ? C.clay : C.brown);
-      dot(x + 1, aboveRows + b + k, C.bark);
-    }
-  }
-  // Above water: a low mud bank between the roots (where you can stand: the same rows the game walks on).
-  const bank = landRows('mangrove', cx, width, depth, P, aboveRows, seed);
-  for (let x = 0; x < cols; x++) {
-    const h = bank[x];
-    for (let k = 0; k < h; k++) px(g, x, aboveRows - 1 - k, k === h - 1 ? (bayer(x, k) < 0.5 ? C.leafDark : C.bark) : bayer(x, k) < 0.4 ? C.clay : C.brown);
-  }
-  // Roots arching out of the water, thin trunks and round bushy crowns.
-  const trees = Math.max(2, Math.round(width / 180));
-  for (let i = 0; i < trees; i++) {
-    const bx = Math.round(half * 0.35 + ((i + 0.5) / trees) * half * 1.3);
-    const h = Math.min(aboveRows - 6, 8 + Math.floor(r() * 5));
-    for (let k = 0; k < h; k++) dot(bx + (k > h / 2 ? 1 : 0), aboveRows - 1 - k, C.brown);
-    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) dot(bx + s * (k + 1), aboveRows - 1 - Math.round(Math.sin((k / 3) * Math.PI) * 2), C.bark);
-    const cy = aboveRows - 1 - h, rr = 4 + Math.floor(r() * 3);
-    for (let y = -rr; y <= rr; y++)
-      for (let x = -rr - 1; x <= rr + 1; x++) {
-        if ((x * x) / ((rr + 1) * (rr + 1)) + (y * y) / (rr * rr) > 1) continue;
-        dot(bx + x, cy + y, y < -rr / 2 ? C.leafLight : bayer(x, y) < 0.3 ? C.leafDark : C.leaf);
+  } else if (isl.style === 'mangrove') {
+    // Bushy canopy on the tops.
+    for (const t of tops) {
+      if (r() < 0.35) continue;
+      const x0 = t.c * B, y0 = topY(t);
+      for (let x = 0; x < B; x++) {
+        const hgt = 3 + Math.floor(hash01(x0 + x, isl.index) * 6);
+        for (let y = 1; y <= hgt; y++) if (y0 - y >= 0) px(g, x0 + x, y0 - y, y === hgt ? C.leafLight : y > hgt - 2 ? C.leaf : C.leafDark);
       }
+    }
+  } else if (isl.style === 'volcano') {
+    // Glowing lava in the crater: tops lower than both neighbors' tops.
+    for (let i = 1; i < tops.length - 1; i++) {
+      const t = tops[i];
+      if (t.row <= tops[i - 1].row && t.row <= tops[i + 1].row) continue;
+      for (let x = 0; x < B; x++) {
+        px(g, t.c * B + x, topY(t), x % 3 ? C.coralLight : C.yellow);
+        px(g, t.c * B + x, topY(t) + 1, C.orange);
+      }
+    }
   }
-  for (let x = 0; x < cols; x++) if (bottom(x) >= 0 && bayer(x, 0) < 0.5) px(g, x, aboveRows, C.leaf);
+  // Roots hanging under sand and mangrove islands (a hiding place).
+  if (decoBottom > 0) {
+    for (let cc = 1; cc < isl.cols - 1; cc++) {
+      let bottom = -1;
+      for (let rr = isl.rows - 1; rr >= 0; rr--) if (solid(cc, rr)) { bottom = rr; break; }
+      if (bottom < isl.above) continue;
+      for (let s = 0; s < 3; s++) {
+        if (r() < (isl.style === 'mangrove' ? 0.2 : 0.55)) continue;
+        const x = cc * B + 1 + Math.floor(r() * (B - 2));
+        const len = Math.floor((isl.style === 'mangrove' ? 0.5 : 0.25) * decoBottom + r() * decoBottom * 0.5);
+        const y0 = (bottom + 1) * B + decoTop;
+        for (let k = 0; k < len && y0 + k < h; k++) px(g, x + (k % 7 === 6 ? 1 : 0), y0 + k, k > len - 3 ? C.clay : C.bark);
+      }
+    }
+  }
   add(scene, key, c);
+  return { key, x: isl.left, y: isl.top - decoTop * P };
 }

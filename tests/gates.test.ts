@@ -1,3 +1,4 @@
+import { TileIslands, type IslandDef, type IslandShape } from '../src/systems/tileIslands';
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../src/data';
 import { canBreak, crackStage, loopDx, openedFromSave, pushOut, type GatesConfig } from '../src/systems/gates';
@@ -24,8 +25,10 @@ describe('gates between regions (Nov 23)', () => {
     expect(loopDx(start, west.x, W)).toBeGreaterThan(0);
   });
   it('stay clear of islands', () => {
-    for (const g of cfg.list) for (const isl of BALANCE.terrain.islands) {
-      expect(Math.abs(loopDx(g.x, isl.x, W)), `${g.id} vs island at ${isl.x}`).toBeGreaterThan(isl.width / 2 + cfg.thickness / 2);
+    const islands = new TileIslands(BALANCE.terrain.islands as IslandDef[], BALANCE.terrain.islandShapes as Record<string, IslandShape>, W, BALANCE.world.surfaceY);
+    for (const g of cfg.list) for (const isl of islands.list) {
+      const mid = isl.left + isl.width / 2;
+      expect(Math.abs(loopDx(g.x, mid, W)), `${g.id} vs island at ${mid}`).toBeGreaterThan(isl.width / 2 + cfg.thickness / 2);
     }
   });
   it('open only after the Tide crab is beaten', () => {

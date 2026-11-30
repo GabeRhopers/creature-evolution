@@ -5,6 +5,7 @@ import { PlayerController } from '../entities/PlayerController';
 import { toggleTuningPanel } from '../ui/tuning';
 import { Bubbles } from '../systems/Bubbles';
 import { currentMap, ORIGINAL } from '../map/edits';
+import { TILE } from '../systems/tileIslands';
 import { C, makeGiantKelp, makeKelp, makeOutcrop, makeRay, makeRock, makeShelf, STRUCTURE_LOOKS, makeSilhouette, makeWater, makeWaterBlend, regionStops } from '../systems/worldTextures';
 import { Terrain, type TerrainConfig } from '../systems/terrain';
 import { SpatialGrid } from '../systems/spatialGrid';
@@ -18,8 +19,7 @@ import { BossSystem } from './BossSystem';
 import { keptShare, outgrownMul, regionDensities, regionFactors, trimCrowd, type CrowdConfig } from '../systems/crowd';
 import { Regions, migrateX, pickHomeX, type RegionDef, type RegionsConfig } from '../systems/regions';
 import { DayNight, type DayNightConfig, type Light, type Period } from '../systems/dayNight';
-import { CORAL_KINDS, makeCaveRock, makeCoral, makeGround, makeIceberg, makeIsland, makeMangrove, makeShadow, makeVolcano } from '../systems/terrainArt';
-import { IslandLand } from '../systems/islandShape';
+import { CORAL_KINDS, makeCoral, makeGround, makeShadow, makeTileIsland } from '../systems/terrainArt';
 import { Grid, SCENERY_SIZE, makeFarIslands, makeFarPeaks, makeFloat, makeScenery, type FloatKind, type SceneryKind } from '../systems/sceneryArt';
 
 /** World px per art px for the seabed, water and plants. */
@@ -127,7 +127,6 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   /** Seabed dunes, ridges, seamounts and islands (solid ground and hiding places). */
   terrain!: Terrain;
   /** The islands' land above the water (one profile per island, shared with their drawings). */
-  islandLand!: IslandLand;
   /** Coral Sea, Mangrove Swamp, Frozen Sea (looks per region; the sea loops around). */
   regions!: Regions;
   /** The region the player is in (for the banner). */
@@ -312,8 +311,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     const A = BALANCE.bosses.arena as ArenaConfig;
     this.physics.world.setBounds(-W, 0, W * 3, H + A.gapBelowWorld + A.height + 40);
     this.swimArea = new Phaser.Geom.Rectangle(-W, swimTop + 30, W * 3, this.seabedTop - swimTop - 40);
-    this.terrain = new Terrain(BALANCE.terrain as TerrainConfig, W, swimTop, this.seabedTop);
-    this.islandLand = new IslandLand(this.terrain.cfg.islands, W, swimTop, WORLD_PX, Math.floor((swimTop - 4) / WORLD_PX));
+    this.terrain = new Terrain(BALANCE.terrain as unknown as TerrainConfig, W, swimTop, this.seabedTop);
     this.regions = new Regions(BALANCE.regions as unknown as RegionsConfig, W);
     const staticsFrom = this.children.list.length;
     this.drawWater(W, H);
@@ -2375,27 +2373,22 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     for (const ch of g.chunks) this.add.image(ch.x, ch.y, ch.key).setOrigin(0, 0).setScale(WORLD_PX).setDepth(-20);
   }
 
-  /** Islands at the surface: palms above, a sandbank and mangrove roots (a hiding place) below. */
+  /** Islands built from blocks (tileIslands.ts): each drawn block by block, exactly the blocks you collide with. */
   private drawIslands(): void {
     const t = this.terrain;
-    const above = BALANCE.world.surfaceY - 4;
-    t.cfg.islands.forEach((isl, i) => {
-      const key = `w_island_${i}`;
-      if (isl.style === 'iceberg') makeIceberg(this, key, t, isl.x, isl.width, isl.depth, above, WORLD_PX, 60 + i);
-      else if (isl.style === 'volcano') makeVolcano(this, key, t, isl.x, isl.width, isl.depth, above, WORLD_PX, 60 + i);
-      else if (isl.style === 'mangrove') makeMangrove(this, key, t, isl.x, isl.width, isl.depth, t.cfg.rootsDepth * 1.4, above, WORLD_PX, 60 + i);
-      else if (isl.style === 'cave') makeCaveRock(this, key, t, isl.x, isl.width, isl.depth, above, WORLD_PX, 60 + i);
-      else makeIsland(this, key, t, isl.x, isl.width, isl.depth, t.cfg.rootsDepth, above, WORLD_PX, 60 + i);
-      this.add.image(isl.x, t.surfaceY - Math.floor(above / WORLD_PX) * WORLD_PX, key).setOrigin(0.5, 0).setScale(WORLD_PX).setDepth(-18);
+    for (const isl of t.islands.list) {
+      const art = makeTileIsland(this, `w_island_${isl.index}`, isl, WORLD_PX, t.cfg.rootsDepth * (isl.style === 'mangrove' ? 1.4 : 1));
+      this.add.image(art.x, art.y, art.key).setOrigin(0, 0).setScale(WORLD_PX).setDepth(-18);
+      const base = t.ceilAt(isl.left + isl.width / 2);
       const sw = Math.round((isl.width * 0.9) / WORLD_PX);
-      makeShadow(this, `w_shadow_${i}`, sw, 70);
+      makeShadow(this, `w_shadow_${isl.index}`, sw, 70);
       this.add
-        .image(isl.x, t.surfaceY + isl.depth * 0.6, `w_shadow_${i}`)
+        .image(isl.left + isl.width / 2, (isFinite(base) ? base : t.surfaceY) + 40, `w_shadow_${isl.index}`)
         .setOrigin(0.5, 0)
         .setScale(WORLD_PX)
         .setAlpha(0.22)
         .setDepth(-60);
-    });
+    }
     for (const [x, y, w, h] of t.rootZones()) this.kelpZones.push(new Phaser.Geom.Rectangle(x, y, w, h));
   }
 
@@ -2504,9 +2497,9 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   /** Seconds out of the water (drying out after `land.drySafeSeconds`). */
   dryTime = 0;
 
-  /** Where you can stand on an island at x (the top of its land, exactly as drawn), or null over water. */
+  /** Where you can stand on an island at x (the top of its highest block there, exactly as drawn), or null over water. */
   landTopAt(x: number): number | null {
-    return this.islandLand.topAt(x);
+    return this.terrain.islands.topAt(x);
   }
 
   /** Seconds in the air since the last leap or hop (a long fall means something went wrong). */
@@ -2549,10 +2542,9 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   }
 
   /**
-   * Out of the water: fall with gravity, land on islands, crawl, hop, and splash back in. Islands are solid from every side
-   * (`IslandLand`, the same land the drawings show): a leap that meets an island's side stops against it (no flying through a
-   * peak), you land only on its top, and crawling climbs gentle slopes but not steep walls. Moves are taken in small steps so
-   * a fast leap never skips past a thin edge.
+   * Out of the water: fall with gravity, land on island blocks, walk, hop, and splash back in. Islands are blocks
+   * (`TileIslands.moveBox`): floors are block tops, sides are walls, nothing climbs a wall (one block up needs a hop), and a
+   * jump into a block's underside stops the rise. The body is moved here only (`arcadeBody.moves` is off out of the water).
    */
   private updateOutOfWater(intent: { dirX: number; dirY: number; strength: number; sprint: boolean }, dt: number): void {
     const p = this.player;
@@ -2560,71 +2552,46 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     const L = BALANCE.land;
     const surfaceY = BALANCE.world.surfaceY;
     const foot = body.halfHeight * 0.85;
-    const half = Math.max(4, body.halfWidth * 0.6);
-    const land = this.islandLand;
-    /** The highest land under the body at x (its feet's width), or null over water. */
-    const under = (x: number) => land.highestTop(x - half, x + half);
+    const half = Math.max(4, Math.min(body.halfWidth * 0.6, TILE * 0.9));
+    const height = Math.min(foot * 2, TILE * 1.5);
+    const land = this.terrain.islands;
     if (this.landState === 'air') {
-      body.setVelocity(body.velocity.x * Math.pow(0.99, dt * 60), body.velocity.y + L.gravity * dt);
-      p.heading = Math.atan2(body.velocity.y, body.velocity.x || 0.001);
-      // We move the body ourselves (Arcade would move it too: stop it), in steps of at most one art pixel.
-      const vx = body.velocity.x, vy = body.velocity.y;
-      const steps = Math.max(1, Math.min(16, Math.ceil((Math.max(Math.abs(vx), Math.abs(vy)) * dt) / WORLD_PX)));
-      const h = dt / steps;
-      let x = p.x, y = p.y, wvx = vx;
-      let landed: number | null = null;
-      for (let k = 0; k < steps && landed === null; k++) {
-        // Sideways: land higher than the feet (more than a small step) is a wall.
-        const nx = x + wvx * h;
-        const front = land.highestTop(nx - half, nx + half);
-        if (front !== null && front < y + foot - WORLD_PX * 1.5) wvx = 0;
-        else x = nx;
-        // Down onto the top: only when falling and the feet were above it.
-        const ny = y + vy * h;
-        const top = under(x);
-        if (top !== null && vy > 0 && y + foot <= top + 1 && ny + foot >= top) landed = top;
-        else y = ny;
+      // Some steering in the air (so a hop toward a higher block can get onto it).
+      let vx = body.velocity.x * Math.pow(0.99, dt * 60);
+      if (intent.strength > 0.2 && Math.abs(intent.dirX) > 0.3) {
+        const want = Math.sign(intent.dirX) * L.crawlSpeed * 1.5;
+        if (Math.sign(vx) !== Math.sign(want) || Math.abs(vx) < Math.abs(want)) vx += (want - vx) * Math.min(1, dt * 4);
       }
-      // The steps above moved us; the physics body must not add the same move again.
-      body.reset(x, landed !== null ? landed - foot : y);
-      body.setVelocity(landed !== null ? 0 : wvx, landed !== null ? 0 : vy);
-      if (landed !== null) {
+      body.setVelocity(vx, body.velocity.y + L.gravity * dt);
+      p.heading = Math.atan2(body.velocity.y, body.velocity.x || 0.001);
+      const m = land.moveBox(p.x, p.y + foot, half, height, body.velocity.x, body.velocity.y, dt);
+      body.reset(m.x, m.feet - foot);
+      body.setVelocity(m.vx, m.vy);
+      if (m.landed) {
         this.landState = 'land';
-        this.burst(p.x, landed, p.size * 0.3);
-      } else if (vy > 0 && p.y > surfaceY + 6) {
+        this.burst(p.x, m.feet, p.size * 0.3);
+      } else if (m.vy > 0 && p.y > surfaceY + 6) {
         // Back in the water.
         this.landState = 'water';
-        body.setVelocity(wvx * 0.6, vy * 0.35);
+        body.setVelocity(m.vx * 0.6, m.vy * 0.35);
         this.sfx.splash();
         this.burst(p.x, surfaceY, p.size * 0.5);
       }
     } else {
-      // On an island: crawl left and right over its top; gentle slopes are climbed, steep walls stop you; walk off the edge
-      // to fall; push up and sprint to hop.
+      // On an island: walk left and right; walls stop you; walk off the edge to fall; push up and sprint to hop.
       const dx = intent.strength > 0 ? intent.dirX * intent.strength : 0;
       const speed = dx * L.crawlSpeed * (p.size > 40 ? 1.4 : 1);
       // Standing level on the ground (a straight-down landing would otherwise leave the hero pointing at the sky).
       p.heading = Math.abs(dx) > 0.1 ? (dx > 0 ? 0 : Math.PI) : Math.cos(p.heading) < 0 ? Math.PI : 0;
-      const nx = p.x + speed * dt;
-      const here = under(p.x) ?? p.y + foot;
-      const next = under(nx);
-      let x = p.x;
-      if (next === null) {
-        x = nx;
+      const m = land.moveBox(p.x, p.y + foot, half, height, speed, 0, dt);
+      body.reset(m.x, m.feet - foot);
+      body.setVelocity(0, 0);
+      if (!land.standing(m.x, m.feet, half)) {
         this.landState = 'air';
-        body.reset(x, p.y);
         body.setVelocity(speed, 40);
-      } else {
-        // Climb at most a step a bit taller than one art pixel per art pixel walked.
-        const rise = here - next;
-        if (rise <= Math.abs(nx - p.x) * 1.5 + WORLD_PX * 1.25) x = nx;
-        const top = under(x) ?? here;
-        body.reset(x, top - foot);
-        body.setVelocity(0, 0);
-        if (intent.sprint && intent.dirY < -0.4) {
-          this.landState = 'air';
-          body.setVelocity(speed * 1.5, -L.hopSpeed);
-        }
+      } else if (intent.sprint && intent.dirY < -0.4) {
+        this.landState = 'air';
+        body.setVelocity(speed * 1.5, -L.hopSpeed);
       }
     }
     p.pose(dt);

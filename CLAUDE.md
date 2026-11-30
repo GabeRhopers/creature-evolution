@@ -138,8 +138,8 @@ to the hero's own design. The hero buttons and the home logo show the picked ski
 ## Terrain (`src/systems/terrain.ts`, art in `src/systems/terrainArt.ts`, `balance.json` "terrain")
 The seabed is a ground line (`groundAt(x)`): dunes everywhere, rocky ridges, and seamounts whose plateau tops
 reach into the Reef (so juveniles, who can't swim deeper, still see scenery) with coral gardens on top. Islands
-break the surface; their sandbank is a ceiling line (`ceilAt(x)`) and their mangrove roots hang below. Hatchlings
-see the islands. Solid = below the ground or above an island's underside. `GameScene.collideTerrain` pushes every
+are built from blocks (`src/systems/tileIslands.ts`, see "Islands built from blocks"); `ceilAt(x)` is an island's
+underside there. Solid = below the ground, inside an island block, or inside a mid-water rock. `GameScene.collideTerrain` pushes every
 swimmer out along the normal each frame (no Arcade bodies for terrain; ramming it fast stuns the player like a rock).
 Brains steer away (`AIWorld.terrain.avoid`) and never pick wander points inside it; fish, food, rocks, kelp,
 bubbles, skeletons and the crab's home all use the ground line. Mangrove roots and coral gardens are hiding
@@ -156,7 +156,7 @@ ball, bottles) bob at the surface. Far parallax layers: islands on the horizon (
 The sea is `world.width` (114000) wide and loops: x and x + W are the same place. Seven regions left to right
 (tropics, then the deep, then the poles; one Tide each): Coral Sea (0-24000; 0-9000 is the original map), Mangrove
 Swamp (24000-38000), Sargasso Drift (38000-54000: open blue water, golden weed mats float at the surface and are
-hiding places, `scenery.floats` kind `weed`), Volcanic Rift (54000-72000), Twilight Trench (72000-84000: a sea cave, five overlapping `cave` rocks make one roof over
+hiding places, `scenery.floats` kind `weed`), Volcanic Rift (54000-72000), Twilight Trench (72000-84000: a sea cave, five overlapping `roof` block slabs (style `cave`) make one roof over
 the whole trench, so no sunlight reaches in; high seamount walls either side of a deep floor, glowing sea pens), Kelp Forest (84000-98000: rocky ridges and dense
 giant kelp, `makeGiantKelp`, extra patches on top of `world.kelpPatches`), Frozen Sea (98000-114000). The 4 old regions
 were doubled on Nov 23 (first half = old layout, second half mirrored); the 7-region order came the same day (the Rift
@@ -165,8 +165,7 @@ moved +16000, the Frozen Sea +42000). Saves from the 72000 px sea are moved to t
 `ai.sleepDistance` (12000) from the player sleep (`Creature.asleep`: no thinking, no physics body, not drawn) and wake
 where they were; `populationScale` grew with the sea; crowd control caps the density (below). Each region has water colors (`regionStops`), ground colors (`makeGround`, chunked to 1024 art px for iPads),
 kelp (reeds, tube worms, brown kelp), rock tint, island style (`sand`, `mangrove`, `volcano`, `iceberg`) and music
-mood. Volcano islands (`makeVolcano`, cone shape `volcanoRows`/`VOLCANO_REACH`, shared with `landTopAt`) have a
-glowing crater, lava streams and cracks, no roots (cone shape in `islandShape.ts`); LightScene makes every vent glow orange; borders blend over `regions.blend` (dithered). Terrain shapes use loop distance and
+mood. Volcano islands (block template `crater`) have lava glowing in the crater and no roots; LightScene makes every vent glow orange; borders blend over `regions.blend` (dithered). Terrain shapes use loop distance and
 `wrap(x)`, so the ground repeats. Scenery within `loopOverlap` of an edge is copied past the other edge
 (`mirrorEdges`, incl. rock circles, hide zones, vents, swaying kelp). The player wraps at the edges (`loopWorld`
 -> `loopShift` moves player, camera, food and bubbles by W in one frame); every fish is kept within W/2 of the
@@ -230,18 +229,25 @@ Giant Octopus at 21, when their regions open. E2E: `tests/e2e/gates.mjs`; unit: 
 ## Leaping and land (`GameScene` "Land" section, `balance.json` "land")
 - Sprint upward through the surface to leap (`checkLeap`: sprinting, near the surface, rising faster than `jumpSpeed`). No extra button.
 - `landState` is 'water', 'air' or 'land'. `updateOutOfWater` applies gravity, lands on islands, crawls and hops. `collideTerrain` skips the player out of the water.
-- **Islands rebuilt (Nov 27, `src/systems/islandShape.ts`, pure; `tests/islands.test.ts`)**: one profile per island (`islandProfile`:
-  solid art rows above the water per art column, for sand, mangrove, iceberg, volcano and cave rock) feeds BOTH the drawing
-  (`terrainArt` paints the land body from it, `landRows`) and the game (`IslandLand`: one lookup of the land's top over the whole
-  looping sea; `GameScene.islandLand`, `landTopAt` = `islandLand.topAt`). Before, the drawing, the underwater underside and a
-  hand-written standing guess disagreed (an invisible ledge over mangroves, iceberg jags missing, one row off on volcanoes and
-  cave rocks) and islands had no sides in the air. Now: mangroves have a drawn 2-row mud bank to stand on; iceberg jags are a
-  fixed hash (`jag`); the sand hump's top row is exactly the top you stand on. Out of the water the hero is moved by
-  `updateOutOfWater` alone (`arcadeBody.moves` off) in steps of at most one art pixel: land higher than the feet is a wall from
-  the side (`highestTop` over the feet's width), landing only happens falling onto the top, crawling climbs gentle slopes (about
-  1.5 rows per column) and stops at walls, and standing still keeps the hero level. The underwater part is still the Terrain
-  ceiling line (the drawings follow it exactly). E2E: `islands.mjs` (every land column's top row is drawn, for every style; a
-  mangrove landing; a leap into an iceberg stops against it).
+- **Islands built from blocks (v0.71, Nov 30; `src/systems/tileIslands.ts`, pure; `tests/tileIslands.test.ts`)**. The Nov 27
+  smooth islands (one profile per island + a sandbank ceiling line) still let creatures get up them, so all 48 were removed with
+  their code (`islandShape.ts`, `IslandLand`, the ceiling array, the per-style art makers). Now an island is a grid of square
+  blocks (`TILE` = 32 world px = 8 art px) from a text template in balance.json `terrain.islandShapes` (`rows` of `#`/`.`,
+  `water` = index of the first row under the surface; made by `tools/islands/make_shapes.py`, editable by hand) placed by
+  `terrain.islands` (`x`, `shape`, `style`). Blocks sit on one world grid: `world.surfaceY` is a multiple of TILE (288; the
+  sky grew from 120 so islands can stand up to 8 blocks high and land creatures can jump; `world.height` 6188 keeps the water
+  5640 px). The SAME blocks are: solid underwater (`TileIslands.resolveCircle`: out of the nearest EXPOSED face only, so a
+  seam between two blocks is a flat face and nothing ramps up a side; deep inside: the shortest way out), the ground on land
+  (`moveBox`: sideways then up/down in quarter-block steps; walls stop sideways moves completely, no step-up; falling onto a
+  block top lands; a jump into an underside stops), and the drawing (`terrainArt.makeTileIsland`: one 8x8 art tile per block,
+  style colors by depth, a cap on exposed tops (grass, mud, snow), an outline on exposed sides; palms on sand, bushes on
+  mangroves, lava in volcano craters, roots under sand and mangrove islands = `rootZones` hiding places). Terrain:
+  `islands` (`TileIslands`), `isSolid`/`resolve`/`avoid` include the blocks. GameScene: `drawIslands`, `landTopAt` =
+  `islands.topAt`, `updateOutOfWater` uses `moveBox` (+ air steering toward `crawlSpeed` x 1.5; sprint + up hops one or two
+  blocks). 21 islands: the big flat Home Island (x 1300, for the Nest), sand islands, 3 mangroves, 3 volcano craters, 5
+  `roof` slabs over the Twilight Trench, 4 icebergs (`peak`). Map: islands are things with a Shape menu (no width/depth
+  sliders); custom maps saved before v0.71 drop their old island list (it falls back to the Original's). E2E: `islands.mjs`
+  (drawn over the blocks, a step stops a walker, a hop gets up, swimming up an island's side never lifts you onto it), `land.mjs`.
 - `updateDrying`: safe for `drySafeSeconds`, then `dryDamagePerSecond` of max HP. Death cause 'dried'. The HUD shows the countdown and a warning.
 - E2E: `tests/e2e/land.mjs`.
 

@@ -23,7 +23,7 @@ if (ex.kind !== 'creature-evolution-map-export') {
 const b = JSON.parse(readFileSync(path, 'utf8'));
 const isList = (a, keys) => Array.isArray(a) && a.every((o) => o && keys.every((k) => o[k] !== undefined));
 const parts = [
-  ['terrain', 'islands', ['x', 'width', 'depth']],
+  ['terrain', 'islands', ['x', 'shape']],
   ['terrain', 'seamounts', ['x', 'width', 'top']],
   ['terrain', 'ridges', ['x', 'width', 'height']],
   ['scenery', 'pieces', ['kind', 'x']],
