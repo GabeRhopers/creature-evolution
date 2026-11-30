@@ -46,8 +46,9 @@ let s=await S();
 ok(s.species==='fang' && s.stage==='hatchling' && s.tex==='stage_fang_hatchling' && s.ability==='LUNGE', 'a Fang run starts as a hatchling with LUNGE: '+JSON.stringify(s));
 await shot('fang_hatch',3);
 // The hurt pose from the sheet shows when Fang is hit.
+// Keep it "just hurt" while waiting: a slow machine can step past the short hurt window between two checks.
 await G(()=>{const pl=window.game.scene.getScene('Game').player; pl.sinceHurt=0;});
-ok(await waitFor(()=>{const pl=window.game.scene.getScene('Game').player; return pl.frame.name===pl.skinFrames?.damage;}, 3000), 'Fang shows its hurt pose when hit');
+ok(await waitFor(()=>{const pl=window.game.scene.getScene('Game').player; const shown=pl.frame.name===pl.skinFrames?.damage; pl.sinceHurt=0; return shown;}, 3000), 'Fang shows its hurt pose when hit');
 
 await grow(11); s=await S();
 ok(s.stage==='juvenile' && s.tex==='stage_fang_juvenile' && s.ability==='CRUSH', 'juvenile Fang with CRUSH: '+JSON.stringify(s));
