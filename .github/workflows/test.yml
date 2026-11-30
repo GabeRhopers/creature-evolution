@@ -34,17 +34,21 @@ jobs:
   browser-shard:
     name: browser (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - shard: saves and heroes
-            suites: stages framework roundtrip save_e2e perks slots mosa shark studio_save sargasso fang elder skins spino raptor
+          - shard: saves
+            suites: stages framework roundtrip save_e2e perks slots studio_save sargasso
+          - shard: heroes
+            suites: mosa shark fang elder skins spino raptor
           - shard: creatures and fights
             suites: crab enemies creatures tides stomach areas enemy_settings hud spawn_factors trench crowd kelp bite_timeline fisher
-          - shard: world and controls
-            suites: gamepad pad_map studio_game studio_restore daynight music gates region_twists boss offline perf coach playlog
+          - shard: controls
+            suites: gamepad pad_map studio_game studio_restore daynight music gates
+          - shard: world
+            suites: region_twists boss offline perf coach playlog
           - shard: sea and map
             suites: terrain world land islands structures map map_edit
     steps:
