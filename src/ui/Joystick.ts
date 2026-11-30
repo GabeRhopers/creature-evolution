@@ -22,6 +22,15 @@ export class Joystick {
   private zone: Phaser.GameObjects.Zone;
   private homeX = 0;
   private homeY = 0;
+  /**
+   * Retro D-pad mode (land heroes, Nov 30): a fixed cross of arrows bottom-left instead of the floating stick. A thumb anywhere
+   * on the left half points from the cross's center; the direction snaps to the 8 arrows and is always full strength, so
+   * walking is steady and "up" means jump, like an old console game.
+   */
+  dpad = false;
+  private pad: Phaser.GameObjects.Graphics;
+  private touch = false;
+  private lit = '';
 
   constructor(
     scene: Phaser.Scene,
@@ -33,15 +42,19 @@ export class Joystick {
     this.zone = scene.add.zone(0, 0, 10, 10).setOrigin(0, 0).setInteractive().setDepth(-10);
     this.base = scene.add.circle(0, 0, r, 0xffffff, 0.08).setStrokeStyle(3, 0xffffff, 0.35).setDepth(50);
     this.knob = scene.add.circle(0, 0, r * 0.42, 0xffffff, 0.3).setStrokeStyle(2, 0xffffff, 0.7).setDepth(51);
+    this.pad = scene.add.graphics().setDepth(50).setVisible(false);
 
     this.zone.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.pointerId !== -1) return;
       this.pointerId = p.id;
       this.active = true;
-      this.base.setPosition(p.x, p.y);
-      this.knob.setPosition(p.x, p.y);
+      if (!this.dpad) {
+        this.base.setPosition(p.x, p.y);
+        this.knob.setPosition(p.x, p.y);
+      }
       this.setVisualActive(true);
       this.onGrab(p.id);
+      if (this.dpad) this.track(p);
     });
     scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (p.id === this.pointerId) this.track(p);
@@ -64,12 +77,73 @@ export class Joystick {
       this.base.setPosition(this.homeX, this.homeY);
       this.knob.setPosition(this.homeX, this.homeY);
     }
-    this.base.setVisible(touch);
-    this.knob.setVisible(touch);
+    this.touch = touch;
+    this.showMode();
+  }
+
+  /** Switch between the floating stick and the retro D-pad. */
+  setDpad(on: boolean): void {
+    if (on === this.dpad) return;
+    if (this.active) this.release();
+    this.dpad = on;
+    this.showMode();
+  }
+
+  private showMode(): void {
+    this.base.setVisible(this.touch && !this.dpad);
+    this.knob.setVisible(this.touch && !this.dpad);
+    this.pad.setVisible(this.touch && this.dpad);
+    if (this.dpad) this.drawPad('');
+  }
+
+  /** The cross: four arms with arrows; the pressed ones light up (`lit` = letters of the pressed arrows: u, d, l, r). */
+  private drawPad(lit: string): void {
+    this.lit = lit;
+    const g = this.pad;
+    const r = BALANCE.joystick.radius;
+    const w = r * 0.62;
+    g.clear().setPosition(this.homeX, this.homeY);
+    g.fillStyle(0x0a2236, 0.45).fillRoundedRect(-w / 2, -r, w, r * 2, 8).fillRoundedRect(-r, -w / 2, r * 2, w, 8);
+    g.lineStyle(3, 0xffffff, this.active ? 0.8 : 0.45).strokeRoundedRect(-w / 2, -r, w, r * 2, 8).strokeRoundedRect(-r, -w / 2, r * 2, w, 8);
+    const arrow = (dir: string, ax: number, ay: number) => {
+      const on = lit.includes(dir);
+      g.fillStyle(on ? 0xfee761 : 0xffffff, on ? 1 : 0.6);
+      const s = w * 0.32;
+      const tip = r * 0.82;
+      const base = r * 0.42;
+      // Triangle pointing along (ax, ay).
+      const px = -ay, py = ax;
+      g.fillTriangle(ax * tip, ay * tip, ax * base + px * s, ay * base + py * s, ax * base - px * s, ay * base - py * s);
+    };
+    arrow('u', 0, -1);
+    arrow('d', 0, 1);
+    arrow('l', -1, 0);
+    arrow('r', 1, 0);
   }
 
   private track(p: Phaser.Input.Pointer): void {
     const r = BALANCE.joystick.radius;
+    if (this.dpad) {
+      const dx = p.x - this.homeX;
+      const dy = p.y - this.homeY;
+      if (Math.hypot(dx, dy) < r * 0.22) {
+        this.x = 0;
+        this.y = 0;
+        this.strength = 0;
+        if (this.lit) this.drawPad('');
+        return;
+      }
+      // Snap to the 8 arrows (45-degree steps), full strength, a unit direction.
+      const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+      const ux = Math.abs(Math.cos(a)) < 1e-6 ? 0 : Math.cos(a);
+      const uy = Math.abs(Math.sin(a)) < 1e-6 ? 0 : Math.sin(a);
+      this.x = ux;
+      this.y = uy;
+      this.strength = 1;
+      const lit = (uy < 0 ? 'u' : uy > 0 ? 'd' : '') + (ux < 0 ? 'l' : ux > 0 ? 'r' : '');
+      if (lit !== this.lit) this.drawPad(lit);
+      return;
+    }
     let dx = p.x - this.base.x;
     let dy = p.y - this.base.y;
     const len = Math.hypot(dx, dy);
@@ -101,6 +175,7 @@ export class Joystick {
     this.base.setPosition(this.homeX, this.homeY);
     this.knob.setPosition(this.homeX, this.homeY);
     this.setVisualActive(false);
+    if (this.dpad) this.drawPad('');
     this.onRelease(id);
   }
 

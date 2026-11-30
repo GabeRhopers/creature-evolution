@@ -30,5 +30,15 @@ for (const [dx,dy] of [[60,0],[60,-25],[100,-40]]) {
   ok(speed > 5 && speed < 600, `joystick (${dx}, ${dy}) walks right, never flung (CI runs slowly; the bug moved it 1500+ px/s): ${Math.round(speed)} px/s)`);
 }
 ok(await G(()=>window.__air) === 0, 'it never left the ground while walking');
+// The raptor gets the retro D-pad: drags snap to full-strength arrows; straight up jumps.
+ok(await G(()=>window.game.scene.getScene('Hud').joystick.dpad), 'a land hero gets the D-pad on touch');
+await G(()=>{ const g=window.game.scene.getScene('Game'); g.placeOnHomeIsland(); });
+const home = await G(()=>{ const j=window.game.scene.getScene('Hud').joystick; return { x: j.homeX, y: j.homeY }; });
+await tp('touchStart',home.x+50,home.y-8); await p.waitForTimeout(150);
+const st1 = await G(()=>{ const j=window.game.scene.getScene('Hud').joystick; return { x:j.x, y:j.y, s:j.strength }; });
+ok(st1.x===1 && st1.y===0 && st1.s===1, 'right of center = the right arrow at full strength '+JSON.stringify(st1));
+await tp('touchMove',home.x+2,home.y-55);
+ok(await (async()=>{ for (let t=0;t<8000;t+=100){ if (await G(()=>window.game.scene.getScene('Game').landState==='air')) return true; await p.waitForTimeout(100);} return false; })(), 'the up arrow jumps');
+await tp('touchEnd'); await p.waitForTimeout(300);
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
 await b.close();
