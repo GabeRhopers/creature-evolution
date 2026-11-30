@@ -2488,7 +2488,9 @@
       "land": {
         "_comment": "A land hero: starts on Home Island, walks (walkSpeed, x sprint multiplier) and jumps (up: jumpSpeed) on land and never dries out; in the water it swims at swimSpeedMul and holds its breath for breathSeconds (refilled breathRefill x faster on land), then loses drownDamagePerSecond of max health each second.",
         "walkSpeed": 230,
-        "jumpSpeed": 560,
+        "jumpSpeed": 600,
+        "gravity": 2200,
+        "airSpeedMax": 300,
         "breathSeconds": 20,
         "breathRefill": 4,
         "drownDamagePerSecond": 0.08,

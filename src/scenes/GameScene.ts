@@ -2565,7 +2565,8 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     const lh = this.landHero;
     if (lh && intent && intent.dirY < -0.5 && p.y - p.size <= BALANCE.world.surfaceY + 8 && body.velocity.y < 0) {
       this.landState = 'air';
-      body.setVelocity(body.velocity.x, -lh.jumpSpeed * 0.85);
+      this.jumpReady = false; // let go of up before the next jump on land
+      body.setVelocity(Phaser.Math.Clamp(body.velocity.x, -lh.airSpeedMax, lh.airSpeedMax), -lh.jumpSpeed * 0.85);
       this.sfx.splash();
       this.burst(p.x, BALANCE.world.surfaceY, p.size * 0.5);
       return;
@@ -2598,7 +2599,10 @@ export class GameScene extends Phaser.Scene implements AIWorld {
         const want = Math.sign(intent.dirX) * (this.landHero ? this.landHero.walkSpeed : L.crawlSpeed * 1.5);
         if (Math.sign(vx) !== Math.sign(want) || Math.abs(vx) < Math.abs(want)) vx += (want - vx) * Math.min(1, dt * 4);
       }
-      body.setVelocity(vx, body.velocity.y + L.gravity * dt);
+      const lhA = this.landHero;
+      // A land hero falls faster (a short hop) and never drifts faster than airSpeedMax sideways.
+      if (lhA) vx = Phaser.Math.Clamp(vx, -lhA.airSpeedMax, lhA.airSpeedMax);
+      body.setVelocity(vx, body.velocity.y + (lhA ? lhA.gravity : L.gravity) * dt);
       p.heading = Math.atan2(body.velocity.y, body.velocity.x || 0.001);
       const m = land.moveBox(p.x, p.y + foot, half, height, body.velocity.x, body.velocity.y, dt);
       body.reset(m.x, m.feet - foot);
@@ -2627,16 +2631,32 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       if (!land.standing(m.x, m.feet, half)) {
         this.landState = 'air';
         body.setVelocity(speed, 40);
-      } else if (lh && intent.dirY < -0.5) {
-        // A land hero jumps with up (no sprint needed).
+      } else if (lh && this.jumpPressed(intent)) {
+        // A land hero jumps with a fresh, clear push up (no sprint needed). Holding the stick a little up while walking
+        // never jumps, and holding up jumps once, not over and over.
         this.landState = 'air';
-        body.setVelocity(speed, -lh.jumpSpeed);
-      } else if (intent.sprint && intent.dirY < -0.4) {
+        body.setVelocity(Phaser.Math.Clamp(speed, -lh.airSpeedMax, lh.airSpeedMax), -lh.jumpSpeed);
+      } else if (!lh && intent.sprint && intent.dirY < -0.4) {
+        // Sea heroes hop with sprint + up (a land hero jumps above, once per push).
         this.landState = 'air';
         body.setVelocity(speed * 1.5, -L.hopSpeed);
       }
     }
     p.pose(dt);
+  }
+
+  /** Up was let go since the last jump (a land hero jumps once per push). */
+  private jumpReady = true;
+  /** A fresh push mostly upward: the stick or keys point up more than sideways. */
+  private jumpPressed(intent: { dirX: number; dirY: number; strength: number }): boolean {
+    const up = intent.strength > 0.3 && intent.dirY < -0.7 && -intent.dirY > Math.abs(intent.dirX);
+    if (!up) {
+      if (intent.dirY > -0.3 || intent.strength <= 0.3) this.jumpReady = true;
+      return false;
+    }
+    if (!this.jumpReady) return false;
+    this.jumpReady = false;
+    return true;
   }
 
   /** Out of the water you dry out: harmless for a few seconds, then it hurts. */

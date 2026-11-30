@@ -116,7 +116,7 @@ with `open` on BITE 2, damage = BITE 4, celebrate = BITE 1 + IDLE 1 (the engine 
 celebrate and is moved). Juvenile and adult share the drawing (seedVersion 3); the hatchling is in its egg (`egg_hatchling.py raptor`).
 Land rules (`balance.json` heroes.raptor `land`, `landHeroOf`, `GameScene.landHero`): a new run starts standing on the Home Island
 (`placeOnHomeIsland`; also when a save is deep at sea); on land it walks at `walkSpeed` (x the species' sprint multiplier when
-sprinting), jumps with up (`jumpSpeed`, no sprint), steers in the air at walk speed and never dries out; at sea it swims at
+sprinting), jumps once per fresh push up (`jumpPressed`: the stick or keys point mostly up; holding it never re-jumps, and a stick tilted a little up while walking never jumps; the sea heroes' sprint + up hop does not apply), falls with its own `gravity` (a quick hop of about 2.5 blocks) and never moves faster than `airSpeedMax` sideways in the air (Nov 30 fix: it hopped all the time and got flung far), steers in the air at walk speed and never dries out; at sea it swims at
 `swimSpeedMul` (`envSpeed`), holds its breath for `breathSeconds` with its head under (`breath`, refilled `breathRefill` x faster out
 of it; not in boss caves), then loses `drownDamagePerSecond` of max health a second (death cause `drowned`); the HUD shows "Holding
 breath" / "OUT OF BREATH"; up at the surface jumps it out (`checkLeap(intent)`). Abilities Lunge / Feeding Frenzy / Crushing Bite.
