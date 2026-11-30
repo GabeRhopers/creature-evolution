@@ -448,6 +448,14 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       // Level changed (level up, checkpoint, test tools): refresh the head start and perks.
       if (this.player.level !== this.modsLevel || this.twistKeyNow() !== this.twistKey) this.applyPerks();
       const intent = this.bot ? this.bot.read(dt) : this.controller.read();
+      // The touch joystick reports its direction as the knob's offset in pixels (dirX 60, not 1): swimming only uses the
+      // angle, but walking and jumping on land multiply by it, which flung a land hero across the island (Nov 30). Make
+      // it a unit direction for everyone.
+      const dirLen = Math.hypot(intent.dirX, intent.dirY);
+      if (dirLen > 1) {
+        intent.dirX /= dirLen;
+        intent.dirY /= dirLen;
+      }
       // Tucked in the shell, or mid-evolution: hold still.
       if (this.shellTimer > 0 || this.evolveLock > 0) {
         intent.strength = 0;
