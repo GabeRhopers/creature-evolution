@@ -285,7 +285,7 @@ Giant Octopus at 21, when their regions open. E2E: `tests/e2e/gates.mjs`; unit: 
   Swamp, all 7 regions, stand on land, rest in the Nest, a night, 10 minutes, a land creature). `GameScene.updateFacts` keeps the
   run's facts (regions visited, deepest band, landed, nested, a night seen through to dawn) and once a second sends the ids the
   run newly fits (`earned`) in `ce:achievements`; the menu keeps them per player (`profile.achievements`: id -> time,
-  `sanitizeAchievements`) and shows each new one as a banner ("Achievement: <name>", queued 3.2 s apart).
+  `sanitizeAchievements`) and shows each new one in its own toast at the top (`#achToast`, "Achievement: <name>", queued 3.2 s apart; the HUD banners stay for regions, tides and bosses).
 - E2E: `nest.mjs`; unit: `tests/achievements.test.ts`.
 
 ## Enemy settings (`src/data/adminSettings.ts`, Options > Enemy settings)

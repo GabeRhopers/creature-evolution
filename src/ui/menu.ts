@@ -1388,7 +1388,13 @@ export function initMenu(game: Phaser.Game): void {
     if (!id) return void (achShowing = false);
     achShowing = true;
     const a = ACHIEVEMENTS.find((x) => x.id === id);
-    if (a) hud().areaBanner(`Achievement: ${a.name}`, a.desc);
+    // Its own small toast at the top (the HUD's banners stay for regions, tides and bosses).
+    const t = $('achToast');
+    if (a) {
+      t.innerHTML = `<span class="ach-ic" style="background:var(--sun);color:#181425">${esc(a.icon)}</span><span><b>Achievement: ${esc(a.name)}</b><br>${esc(a.desc)}</span>`;
+      t.classList.add('show');
+    }
+    window.setTimeout(() => t.classList.remove('show'), 2700);
     window.setTimeout(showNextAchievement, 3200);
   }
   window.addEventListener('ce:achievements', (e) => {
