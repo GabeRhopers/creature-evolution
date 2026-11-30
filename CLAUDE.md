@@ -119,8 +119,16 @@ Land rules (`balance.json` heroes.raptor `land`, `landHeroOf`, `GameScene.landHe
 sprinting), jumps once per fresh push up (`jumpPressed`: the stick or keys point mostly up; holding it never re-jumps, and a stick tilted a little up while walking never jumps; the sea heroes' sprint + up hop does not apply), falls with its own `gravity` (a quick hop of about 2.5 blocks) and never moves faster than `airSpeedMax` sideways in the air (Nov 30 fixes: it hopped all the time; and the touch joystick reports its direction in pixels, dirX 60 not 1, which walking multiplied, flinging it across the island: `GameScene.update` now makes every intent direction a unit vector; E2E `raptor_touch.mjs` drags the real joystick), steers in the air at walk speed and never dries out; at sea it swims at
 `swimSpeedMul` (`envSpeed`), holds its breath for `breathSeconds` with its head under (`breath`, refilled `breathRefill` x faster out
 of it; not in boss caves), then loses `drownDamagePerSecond` of max health a second (death cause `drowned`); the HUD shows "Holding
-breath" / "OUT OF BREATH"; up at the surface jumps it out (`checkLeap(intent)`). Abilities Lunge / Feeding Frenzy / Crushing Bite.
-E2E: `raptor.mjs`.
+breath" / "OUT OF BREATH"; up at the surface jumps it out (`checkLeap(intent)`). Abilities Lunge / Feeding Frenzy / Crushing Bite. Breath lasts 60 s.
+**Land life and air spots (Nov 30, `src/scenes/LandLifeSystem.ts`, pure rules `src/systems/landLife.ts`, art `src/systems/landCritterArt.ts`,
+`balance.json` "landLife")**: critters (Chicken and Lizard and Beach Crab on sand/mangrove/volcano, Penguin on icebergs; original
+pixel grids, auto-outlined, 2 walk frames, drawn at 3 world px per art px) walk the flat block tops above the water (`walkSpans`, one
+per `blocksPerCritter` blocks, at most `maxPerSpan`), pause and wander, and run from the player within `fleeRadius` (chickens flap).
+Out of the water, EAT's snap (`snapBite`) eats the nearest one in reach (`landLife.biteAt`): XP = `xpShare` of a level via `gainXp`,
+popup with its name, it comes back after `respawnSeconds` out of sight. Air spots (`airSpots`: one every `air.spacing` px at depths
+stepping through `depthMin`-`depthMax`, moved out of rock) puff bubbles and, for land heroes only, are drawn as a big bubble; a land
+hero inside one (`air.radius`) refills its breath at `air.refillPerSecond` ("Air!"). E2E: `raptor.mjs`, `land_life.mjs`; unit:
+`tests/landLife.test.ts`.
 Abilities: croc Shell Guard / Lunge / Death Roll; Elder Croc Lunge / Death Roll / Crushing Bite (armor 0.3, slower); Mosa Dart / Tail Slam / Crushing Bite;
 White Shark Dart / Lunge / Feeding Frenzy (a short bite and speed boost on top of the perks); Elder Shark Lunge / Crushing Bite /
 Feeding Frenzy (tougher skin than the White Shark); Spino Lunge / Tail Slam / Feeding Frenzy (fast, armor 0.15).

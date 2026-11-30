@@ -13,6 +13,7 @@ import { countInTide, factorsFor, groupSizes, outShare, rollLevel, type PeriodId
 import { openedFromSave, type GatesConfig } from '../systems/gates';
 import { GateSystem } from './GateSystem';
 import { FisherSystem } from './FisherSystem';
+import { LandLifeSystem } from './LandLifeSystem';
 import { arenaLayout, beatenFromSave, bossPerks, clampToBox, inBox, shockMul, type ArenaConfig, type ArenaLayout, type BossDef } from '../systems/bosses';
 import { makeArena, makeCaveEntrance } from '../systems/arenaArt';
 import { BossSystem } from './BossSystem';
@@ -382,6 +383,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     this.buildGates();
     this.buildBosses();
     this.buildFisher();
+    this.buildLandLife();
     if (BOT_MODE) {
       this.bot = new PlayerBot(this);
       playtestLog().run++;
@@ -539,6 +541,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     this.loopWorld();
     if (!this.dead && !this.menuMode) this.gates.update(dt);
     this.fisher.update(dt);
+    this.landLife.update(dt);
     this.playerHidden = this.inKelp(this.player);
     this.updateVents(dt);
 
@@ -1292,6 +1295,32 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   // ---------------------------------------------------------------- the Fisher Ape
 
   fisher!: FisherSystem;
+  landLife!: LandLifeSystem;
+
+  /** Chickens and friends on the islands, and air spots under the water (src/scenes/LandLifeSystem.ts). */
+  private buildLandLife(): void {
+    this.landLife = new LandLifeSystem({
+      scene: this,
+      islands: this.terrain.islands.list,
+      surfaceY: BALANCE.world.surfaceY,
+      seabedTop: this.seabedTop,
+      worldWidth: BALANCE.world.width,
+      isSolid: (x, y, r) => this.terrain.isSolid(x, y, r),
+      player: () => this.player,
+      landHero: () => !!this.landHero && !this.menuMode,
+      bubbles: (x, y, size) => this.burst(x, y, size),
+      eat: (share, x, y, name) => {
+        const p = this.player;
+        const xp = Math.max(1, Math.round(p.xpNeeded * share));
+        this.burst(x, y, 14);
+        this.sfx.gulp(p.size * 0.6);
+        p.playBite();
+        this.stats.fish++;
+        this.hud.popup(name, x, y - 30, false, '#feae34');
+        this.gainXp(xp, x, y, true);
+      },
+    });
+  }
 
   private buildFisher(): void {
     const sc = this;
@@ -1769,6 +1798,9 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     if (target) {
       if (isP) this.playerBites++;
       this.bite(attacker, target, mul, true, charge >= 1);
+    } else if (isP && this.landState !== 'water' && this.landLife.biteAt(a.mouthPoint().x, a.mouthPoint().y, a.mouthRadius(true) + a.size * 0.4)) {
+      // Out of the water: the jaws close on a chicken, lizard, crab or penguin.
+      this.playerBites++;
     } else if (isP && !this.breakMeatAtMouth()) {
       this.sfx.dash();
     }
@@ -2667,6 +2699,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     return true;
   }
 
+  private airPopT = 0;
   /** Out of the water you dry out: harmless for a few seconds, then it hurts. */
   private updateDrying(dt: number): void {
     const p = this.player;
@@ -2675,8 +2708,17 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     if (lh) {
       // A land hero never dries out; at sea it holds its breath (head under the surface), then it hurts.
       const under = this.landState === 'water' && p.y - p.size * 0.3 > BALANCE.world.surfaceY;
-      if (under) this.breath = Math.max(0, this.breath - dt);
+      // In an air spot's bubbles it breathes (`landLife.air.refillPerSecond`), even deep down.
+      const air = under ? this.landLife.airAt(p.x, p.y) : null;
+      if (air) {
+        if (this.breath < lh.breathSeconds - 1 && this.airPopT <= 0) {
+          this.hud.popup('Air!', p.x, p.y - p.size * 1.5, false, '#8fd3ff');
+          this.airPopT = 2;
+        }
+        this.breath = Math.min(lh.breathSeconds, this.breath + dt * this.landLife.cfg.air.refillPerSecond);
+      } else if (under) this.breath = Math.max(0, this.breath - dt);
       else this.breath = Math.min(lh.breathSeconds, this.breath + dt * lh.breathRefill);
+      this.airPopT -= dt;
       if (under && this.breath <= 0 && !this.dead && !this.arena) {
         p.hp -= p.maxHp * lh.drownDamagePerSecond * dt;
         if (p.hp <= 0) this.playerDied(null, 'drowned');
