@@ -32,7 +32,7 @@ Owner tests mostly on an **iPad** (touch) and a laptop (keyboard/mouse).
   for the next frame only after the current one finishes, so any other uncaught error (HUD, rendering) used to freeze the
   game for good; now it is reported (`reportError` -> the "Something went wrong" panel, which shows the message) and the
   frames keep coming. Options > Problem log lists the device's logged errors (`ce.errors`) so iPad reports can be screenshotted.
-  `GameScene.guardPlayer` puts a hero with a broken position, or stuck in the air over `land.maxAirSeconds`, back in the water. CI runs the browser suites in three parallel shards (`browser-shard`); a new e2e suite must be
+  `GameScene.guardPlayer` puts a hero with a broken position, or stuck in the air over `land.maxAirSeconds`, back in the water. CI runs the browser suites in six parallel shards (`browser-shard`: saves, heroes, creatures and fights, controls, world, sea and map; 30 min each at most); a new e2e suite must be
   added to one shard's list in `.github/workflows/test.yml`.
 - `src/entities/Food.ts`: plankton field kept around the camera (pooled images).
 - Eating lives in `GameScene.updateEating()`: mouth = circle ahead of the head
