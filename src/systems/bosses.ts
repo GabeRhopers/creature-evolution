@@ -25,6 +25,17 @@ export interface BossDef {
   rewardPerks?: number;
   trophy: string;
   trophyShockMul: number;
+  /** Flavor (optional): the shock's label, the phase-2 leap's label, the popup while it breathes, the warning ring color. */
+  moveText?: string;
+  leapText?: string;
+  weakText?: string;
+  ringColor?: string;
+}
+
+/** A '#rrggbb' color as a number (the yellow warning ring when missing or bad). */
+export function ringColor(d: BossDef): number {
+  const m = /^#([0-9a-f]{6})$/i.exec(d.ringColor ?? '');
+  return m ? parseInt(m[1], 16) : 0xfee761;
 }
 
 /** 1 = full moves, 2 = below `leap.belowHealth` (faster shocks, leap shock at the air hole). */

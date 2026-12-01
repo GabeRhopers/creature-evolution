@@ -13,7 +13,7 @@ describe('map model', () => {
     expect(n('seamount')).toBe(B.terrain.seamounts.length);
     expect(n('scenery')).toBe(B.scenery.pieces.length);
     expect(n('gate')).toBe(B.gates.list.length);
-    expect(n('cave')).toBe(1);
+    expect(n('cave')).toBe(B.bosses.list.length);
     expect(n('start')).toBe(1);
   });
   it('uses the game\'s own seabed', () => {

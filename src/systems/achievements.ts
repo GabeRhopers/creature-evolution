@@ -51,6 +51,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'level_50', name: 'Legend of the Sea', desc: 'Reach level 50.', icon: 'L', test: (f) => f.level >= 50 },
   { id: 'crab', name: 'Crab Cracker', desc: 'Beat a Checkpoint Crab.', icon: 'C', test: (f) => f.crabLevel >= 10 },
   { id: 'eel', name: 'Shock Proof', desc: 'Beat the Electric Eel in the Coral Cave.', icon: 'E', test: (f) => f.bossesBeaten.includes('electric_eel') },
+  { id: 'kraken', name: 'Ink Proof', desc: 'Beat The Kraken in the Lava Grotto.', icon: 'K', test: (f) => f.bossesBeaten.includes('kraken') },
+  { id: 'orca', name: 'Thick Skin', desc: 'Beat Old Orca in the Orca Hall.', icon: 'O', test: (f) => f.bossesBeaten.includes('old_orca') },
   { id: 'reef', name: 'Into the Reef', desc: 'Swim down into the Reef.', icon: 'R', test: (f) => deeper(f, 'reef') },
   { id: 'deep', name: 'The Deep', desc: 'Swim down into the Deep.', icon: 'D', test: (f) => deeper(f, 'deep') },
   { id: 'swamp', name: 'Through the Roots', desc: 'Reach the Mangrove Swamp.', icon: 'S', test: (f) => f.regions.includes('swamp') },

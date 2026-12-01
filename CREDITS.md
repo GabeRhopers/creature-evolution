@@ -36,3 +36,6 @@ read the license file inside its download and add a row here.
 
 ## Elder Croc (new look, Dec 1)
 - Swim and walk sheets supplied by Rhopers (`tools/elder/elder_swim_sheet.jpg`, `elder_walk_sheet.jpg`), converted to pixel art for the game.
+
+## Bosses, island edges and depth layers (Dec 1)
+- The Kraken and Old Orca reuse the game's own giant octopus and orca art. Irregular island edges, the back spires and the front thorns are original procedural pixel art (inspired by the layered mood of Hollow Knight; nothing copied).

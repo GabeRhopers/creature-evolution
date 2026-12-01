@@ -3162,7 +3162,7 @@
     "safeRadius": 520
   },
   "bosses": {
-    "_comment": "Bosses (src/scenes/BossSystem.ts). Each lives in its own arena, a separate screen: a small cave entrance sits on the seabed at `entranceX` (in the background); swimming onto it always asks 'Enter the cave?' (before `level` it turns you back). Inside is a closed cave below the world (`arena`: width, height, gap below the world, wall thickness); the camera shows only the arena. Swimming into the EXIT tunnel asks 'Leave the cave?'; leaving puts you back above the entrance (the boss heals `regenPerSecond` of its health per second). Losing inside does not end the run: you wake up at the entrance with `arena.lossHpFraction` of your health. Beaten bosses are saved (Checkpoint.bossesBeaten) and do not come back. Health = `hitsToDefeat` of the player's bites; sizeRatio x the player's size. Bites take biteHpFraction of the player's health. Moves: shock (a ring, warned by `shock.telegraph` seconds of crackling), breath (rises to the air pocket at the top every `breath.every` s and gulps for `breath.gulp` s: no shocks, `breath.damageMul` x damage), leap (below `leap.belowHealth`: while breathing it shocks anyone within `leap.radius` of the air pocket). Reward: `rewardLevels` levels of XP and `rewardPerks` free perk picks. caveDark: how dark the cave is.",
+    "_comment": "Bosses (src/scenes/BossSystem.ts). Each lives in its own arena, a separate screen: a small cave entrance sits on the seabed at `entranceX` (in the background); swimming onto it always asks 'Enter the cave?' (before `level` it turns you back). Inside is a closed cave below the world (`arena`: width, height, gap below the world, wall thickness); the camera shows only the arena. Swimming into the EXIT tunnel asks 'Leave the cave?'; leaving puts you back above the entrance (the boss heals `regenPerSecond` of its health per second). Losing inside does not end the run: you wake up at the entrance with `arena.lossHpFraction` of your health. Beaten bosses are saved (Checkpoint.bossesBeaten) and do not come back. Health = `hitsToDefeat` of the player's bites; sizeRatio x the player's size. Bites take biteHpFraction of the player's health. Moves: shock (a ring, warned by `shock.telegraph` seconds of crackling), breath (rises to the air pocket at the top every `breath.every` s and gulps for `breath.gulp` s: no shocks, `breath.damageMul` x damage), leap (below `leap.belowHealth`: while breathing it shocks anyone within `leap.radius` of the air pocket). Reward: `rewardLevels` levels of XP and `rewardPerks` free perk picks. caveDark: how dark the cave is. Optional flavor per boss: moveText (the shock's label), leapText, weakText (the gulp popup), ringColor (warning ring). Three bosses since v0.83: Electric Eel (Coral Cave), The Kraken (Lava Grotto, Volcanic Rift), Old Orca (Orca Hall, Kelp Forest).",
     "caveDark": 0.45,
     "list": [
       {
@@ -3199,6 +3199,84 @@
         "trophyShockMul": 0.7,
         "rewardPerks": 1,
         "entranceX": 2400
+      },
+      {
+        "id": "kraken",
+        "name": "The Kraken",
+        "species": "giant_octopus",
+        "cave": "Lava Grotto",
+        "level": 30,
+        "hitsToDefeat": 16,
+        "sizeRatio": 1.5,
+        "biteHpFraction": 0.07,
+        "biteStunSeconds": 0.3,
+        "regenPerSecond": 0.05,
+        "shock": {
+          "every": 5,
+          "telegraph": 1.0,
+          "radius": 360,
+          "hpFraction": 0.11,
+          "stunSeconds": 0.5
+        },
+        "breath": {
+          "every": 15,
+          "gulp": 4,
+          "riseLimit": 6,
+          "damageMul": 2
+        },
+        "leap": {
+          "belowHealth": 0.5,
+          "radius": 400,
+          "hpFraction": 0.13
+        },
+        "rewardLevels": 1,
+        "trophy": "Ink Proof",
+        "trophyShockMul": 0.8,
+        "rewardPerks": 1,
+        "entranceX": 61500,
+        "moveText": "INK BLAST!",
+        "leapText": "TENTACLE SLAM!",
+        "weakText": "It stops to breathe! Bite it now!",
+        "ringColor": "#b55088"
+      },
+      {
+        "id": "old_orca",
+        "name": "Old Orca",
+        "species": "orca",
+        "cave": "Orca Hall",
+        "level": 45,
+        "hitsToDefeat": 20,
+        "sizeRatio": 1.6,
+        "biteHpFraction": 0.08,
+        "biteStunSeconds": 0.35,
+        "regenPerSecond": 0.05,
+        "shock": {
+          "every": 4.5,
+          "telegraph": 0.9,
+          "radius": 380,
+          "hpFraction": 0.12,
+          "stunSeconds": 0.5
+        },
+        "breath": {
+          "every": 14,
+          "gulp": 3.5,
+          "riseLimit": 6,
+          "damageMul": 2
+        },
+        "leap": {
+          "belowHealth": 0.5,
+          "radius": 440,
+          "hpFraction": 0.14
+        },
+        "rewardLevels": 2,
+        "trophy": "Thick Skin",
+        "trophyShockMul": 0.8,
+        "rewardPerks": 1,
+        "entranceX": 91000,
+        "moveText": "TAIL SLAP!",
+        "leapText": "BREACH!",
+        "weakText": "It surfaces to breathe! Bite it now!",
+        "ringColor": "#2ce8f5"
       }
     ],
     "perkDelaySeconds": 2.5,

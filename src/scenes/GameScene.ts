@@ -23,7 +23,7 @@ import { Regions, migrateX, pickHomeX, type RegionDef, type RegionsConfig } from
 import { DayNight, type DayNightConfig, type Light, type Period } from '../systems/dayNight';
 import { CORAL_KINDS, makeCoral, makeGround, makeNest, makeShadow, makeTileIsland } from '../systems/terrainArt';
 import { earned, type RunFacts } from '../systems/achievements';
-import { Grid, SCENERY_SIZE, makeFarIslands, makeFarPeaks, makeFloat, makeScenery, type FloatKind, type SceneryKind } from '../systems/sceneryArt';
+import { Grid, SCENERY_SIZE, makeBackSpires, makeFrontThorns, makeFarIslands, makeFarPeaks, makeFloat, makeScenery, type FloatKind, type SceneryKind } from '../systems/sceneryArt';
 
 /** World px per art px for the seabed, water and plants. */
 const WORLD_PX = 4;
@@ -2652,6 +2652,27 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       .setScrollFactor(0.75, 1)
       .setAlpha(0.55)
       .setDepth(-70);
+
+    // Depth layers (Dec 1, Hollow Knight mood): ruined spires and arches far behind (they scroll slower), and dark
+    // thorny stalks on the seabed in front of every fish (they scroll faster). Texture widths are chosen so the
+    // loop jump (one world width) is a whole number of tiles at each scroll factor (323 x 4 px at 0.85, 375 x 4 at 1.25).
+    const spireRows = Math.round(((this.seabedTop - surfaceY) * 0.55) / P);
+    makeBackSpires(this, 'w_back_spires', 323, spireRows);
+    this.add
+      .tileSprite(farX, this.seabedTop + 10, farW, spireRows * P, 'w_back_spires')
+      .setOrigin(0, 1)
+      .setTileScale(P)
+      .setScrollFactor(0.85, 1)
+      .setAlpha(0.22)
+      .setDepth(-60);
+    makeFrontThorns(this, 'w_front_thorns', 375, 110);
+    this.add
+      .tileSprite(farX, H, farW * 1.3, 110 * P, 'w_front_thorns')
+      .setOrigin(0, 1)
+      .setTileScale(P)
+      .setScrollFactor(1.25, 1)
+      .setAlpha(0.85)
+      .setDepth(14);
   }
 
   private drawSeabed(_W: number, H: number): void {

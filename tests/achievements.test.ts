@@ -15,7 +15,7 @@ describe('achievements (Nov 30)', () => {
   });
   it('ids are unique and every achievement can be earned', () => {
     expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(ACHIEVEMENTS.length);
-    const all: RunFacts = { hero: 'raptor', level: 60, plankton: 500, fish: 80, kills: 30, runTime: 900, crabLevel: 50, bossesBeaten: ['electric_eel'], regions: ['coral', 'swamp', 'sargasso', 'volcano', 'trench', 'kelp', 'ice'], deepest: 'deep', landed: true, nested: true, night: true, landHero: true };
+    const all: RunFacts = { hero: 'raptor', level: 60, plankton: 500, fish: 80, kills: 30, runTime: 900, crabLevel: 50, bossesBeaten: ['electric_eel', 'kraken', 'old_orca'], regions: ['coral', 'swamp', 'sargasso', 'volcano', 'trench', 'kelp', 'ice'], deepest: 'deep', landed: true, nested: true, night: true, landHero: true };
     expect(earned(all).length).toBe(ACHIEVEMENTS.length);
   });
   it('saved lists keep only known ids with a real time', () => {
