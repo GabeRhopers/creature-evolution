@@ -176,6 +176,8 @@ export interface LandHero {
   airSpeedMax: number;
   /** Upward speed jumping out of the water at the surface (strong enough to reach an island's top from beside it). */
   exitJumpSpeed: number;
+  /** Amphibious (the Elder Croc): no breath limit at sea, full swim speed, starts at sea; walks and jumps on land. */
+  amphibious?: boolean;
   breathSeconds: number;
   breathRefill: number;
   drownDamagePerSecond: number;

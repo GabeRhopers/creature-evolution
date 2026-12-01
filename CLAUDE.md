@@ -102,6 +102,15 @@ idle and rest = the new idle (seedVersion 4, hatchling 6; `VERSIONS` in `egg_hat
 belly, pink mouth), turns every pose to face right and writes `elder_croc-*.json` (framework `elder_croc`, 100x56 canvas, same
 art for all stages; hatchling by `egg_hatchling.py`). Walk = swim (`move`; its first frame is `idle` and `rest`), bite =
 `attack`, the standing poses = the level-up roar (`celebrate`), the first hurt pose = `damage`.
+**Elder Croc, new look and land (Dec 1)**: Rhopers' two sheets (`tools/elder/elder_{swim,walk}_sheet.jpg`, one row of 4 frames each,
+facing left, white background with bubbles) are now its default design: `tools/elder/convert_elder2.py` runs `build_elder2.mjs`
+(skin engine like the raptor; signature greens `#668c78`, `#516e5c`, `#436658`; seedVersion 4, hatchling 6). Poses: move = swim 1, 3,
+4; attack = swim 1 + swim 2 (jaws open); **walk** = WALK 1-4 (a new optional pose: `PoseMap.walk`, `SkinFrames.walk`, played on land
+by `Fish.animate` when `Fish.landSpeed` >= 0, which GameScene sets out of the water); damage = walk 2; idle/rest = walk 4. The first
+look ships as the skin **Classic** (`studio/seeds/sk-elderclassic-*.json`, `skinOf`; `SHIPPED_SKINS` in `skins.ts`, offered on the
+Look row, whose default chip then reads "New look"). It is **amphibious** (`heroes.elder_croc.land.amphibious`): starts at sea, swims
+at full speed with no breath limit, never dries out, walks (170) and jumps on land like the raptor; touch uses the stick in the water
+and the D-pad on land. E2E: `elder_land.mjs`.
 **Spino** is the sixth hero: Mike's brown spinosaurus with a tall sail, **one sheet per stage** (Nov 26, `tools/spino/spino_<stage>_sheet.jpg`:
 the hatchling is drawn inside its egg by Mike, so `egg_hatchling.py` skips Spino; the adult has a pale belly and pale crackle marks on
 its back, a later sheet that replaced the yellow-striped one), each with IDLE, SWIM, SWIM ATTACK and HURT top to bottom, facing left

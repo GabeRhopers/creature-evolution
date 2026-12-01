@@ -381,7 +381,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     // A land hero starts on the Home Island, and never resumes deep at sea (a run restarted after a death saves at the start).
     // Saved above the water (on an island): fall onto it.
     if (!this.menuMode && this.player.y < BALANCE.world.surfaceY) this.landState = 'air';
-    if (this.landHero && (!resumed || this.player.y > BALANCE.world.surfaceY + 200)) this.placeOnHomeIsland();
+    if (this.landHero && !this.landHero.amphibious && (!resumed || this.player.y > BALANCE.world.surfaceY + 200)) this.placeOnHomeIsland();
     this.applyPerks();
     this.applyLook();
     // A pick earned before the game was closed is offered again.
@@ -476,6 +476,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       // so letting go mid-air and pushing up again on landing never jumped.
       if (intent.dirY > -0.3 || intent.strength <= 0.3) this.jumpReady = true;
       this.guardPlayer(dt);
+      this.player.landSpeed = -1;
       if (this.landState === 'water') {
         this.player.swim(intent, dt);
         this.checkLeap(intent);
@@ -1522,7 +1523,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       worldWidth: BALANCE.world.width,
       isSolid: (x, y, r) => this.terrain.isSolid(x, y, r),
       player: () => this.player,
-      landHero: () => !!this.landHero && !this.menuMode,
+      landHero: () => !!this.landHero && !this.landHero.amphibious && !this.menuMode,
       bubbles: (x, y, size) => this.burst(x, y, size),
       popup: (t, x, y, color) => this.hud.popup(t, x, y, false, color),
       onLand: () => !this.menuMode && !this.dead && this.landState !== 'water',
@@ -2947,6 +2948,8 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       // Standing level on the ground (a straight-down landing would otherwise leave the hero pointing at the sky).
       p.heading = Math.abs(dx) > 0.1 ? (dx > 0 ? 0 : Math.PI) : Math.cos(p.heading) < 0 ? Math.PI : 0;
       const m = land.moveBox(p.x, p.y + foot, half, height, speed, 0, dt);
+      // The walk animation reads how fast it really went (0 against a wall).
+      p.landSpeed = dt > 0 ? Math.abs(m.x - p.x) / dt : 0;
       body.reset(m.x, m.feet - foot);
       body.setVelocity(0, 0);
       if (intent.dirY > 0.7 && intent.strength > 0.3 && land.onSemi(m.x, m.feet, half)) {
@@ -3009,6 +3012,12 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     const p = this.player;
     const L = BALANCE.land;
     const lh = this.landHero;
+    if (lh?.amphibious) {
+      // Amphibious (the Elder Croc): never dries out, never runs out of breath.
+      this.breath = lh.breathSeconds;
+      this.dryTime = 0;
+      return;
+    }
     if (lh) {
       // A land hero never dries out; at sea it holds its breath (head under the surface), then it hurts.
       const under = this.landState === 'water' && p.y - p.size * 0.3 > BALANCE.world.surfaceY;

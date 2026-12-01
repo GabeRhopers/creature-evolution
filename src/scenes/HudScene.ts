@@ -559,7 +559,7 @@ export class HudScene extends Phaser.Scene {
     const touch = this.sys.game.device.input.touch;
     this.joystick.layout(width, height, touch);
     this.baseHint = (
-      touch && this.game$?.landHero
+      touch && this.game$?.landHero && !this.game$.landHero.amphibious
         ? 'Left thumb: arrows to walk and swim, up to jump. EAT bites animals on land. Bubbles under water give air.'
         : touch
         ? 'Left thumb: joystick to swim. EAT: green ring = swallow, orange = bite. The round button is your stage ability.'
@@ -606,7 +606,7 @@ export class HudScene extends Phaser.Scene {
     this.coachT = 0;
     const r = stepCoach(this.coach, {
       moved: this.coachMoved, plankton: g.stats.plankton, fish: g.stats.fish, bites: g.playerBites, level: p.level,
-      stomach: g.stomach.ratio, hunted: g.playerHunted, touch: this.sys.game.device.input.touch, pad: pads.inUse, land: !!g.landHero,
+      stomach: g.stomach.ratio, hunted: g.playerHunted, touch: this.sys.game.device.input.touch, pad: pads.inUse, land: !!g.landHero && !g.landHero.amphibious,
     }, dt);
     if (r.finished) updateCoachProfile({ done: true });
     if (r.tipSeen) updateCoachProfile({ tipsSeen: [...coachProfile().tipsSeen, r.tipSeen] });
@@ -650,8 +650,10 @@ export class HudScene extends Phaser.Scene {
       this.growBtn.setVisible(d);
     }
     // Land heroes get the retro D-pad on touch (steady walking, up = jump); sea heroes keep the floating stick.
-    if (this.joystick.dpad !== !!g.landHero) {
-      this.joystick.setDpad(!!g.landHero);
+    // An amphibious hero (the Elder Croc) swims with the stick and walks with the D-pad.
+    const wantPad = !!g.landHero && (!g.landHero.amphibious || g.landState !== 'water');
+    if (this.joystick.dpad !== wantPad) {
+      this.joystick.setDpad(wantPad);
       this.layout(); // the help line names the controls
     }
     const c = g.controller.stick;

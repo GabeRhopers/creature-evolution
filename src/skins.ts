@@ -73,6 +73,8 @@ export interface PoseMap {
   celebrate: Array<[string, number]>;
   /** Skeleton or body left behind when it dies. */
   dead?: [string, number];
+  /** Walking on land (an optional `walk` pose; heroes that can go ashore). */
+  walk: Array<[string, number]>;
 }
 
 const ALPH = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
@@ -129,6 +131,7 @@ export function poseMap(p: StudioProject): PoseMap {
     damage: frames('damage')[0],
     celebrate: frames('celebrate'),
     dead: frames('dead')[0],
+    walk: frames('walk'),
   };
 }
 
@@ -144,8 +147,10 @@ export interface SkinFrames {
   damage?: string;
   celebrate?: string[];
   dead?: string;
+  /** Walking on land (from the optional `walk` pose); missing = the swim frames. */
+  walk?: string[];
   /** Frames per second set in the studio for each pose (the game plays them at that speed). */
-  fps?: { idle?: number; swim?: number; celebrate?: number };
+  fps?: { idle?: number; swim?: number; celebrate?: number; walk?: number };
 }
 
 interface TextureHost {
@@ -183,10 +188,12 @@ export function buildSkinTexture(host: TextureHost, key: string, p: StudioProjec
     damage: want(map.damage),
     celebrate: map.celebrate.map((f) => want(f)!),
     dead: want(map.dead),
+    walk: map.walk.length ? map.walk.map((f) => want(f)!) : undefined,
     fps: {
       idle: poseFps(p, map.idle[0]?.[0]),
       swim: poseFps(p, map.swim[0]?.[0]),
       celebrate: poseFps(p, map.celebrate[0]?.[0]),
+      walk: poseFps(p, map.walk[0]?.[0]),
     },
   };
 
@@ -347,6 +354,12 @@ export function heroSkins(list: StudioSummary[], hero: string, stages: string[])
     .map(([set, e]) => ({ set, name: e.name, updatedAt: e.updatedAt }))
     .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
 }
+/**
+ * Skins shipped with the game (studio/seeds/<set>-<stage>.json, tagged `skinOf`): offered on the Look row like the player's
+ * own. The Elder Croc's first look became one when Rhopers' new sheets replaced it as its default (Dec 1).
+ */
+export const SHIPPED_SKINS: Array<{ hero: string; set: string; name: string }> = [{ hero: 'elder_croc', set: 'sk-elderclassic', name: 'Classic' }];
+
 /** The studio design id of a skin's stage. */
 export const skinStageId = (set: string, stage: string) => `${set}-${stage}`;
 

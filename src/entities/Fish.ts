@@ -64,6 +64,8 @@ export class Fish extends Phaser.Physics.Arcade.Sprite {
   dashCooldown = 0;
   /** Seconds until the next bite is allowed. */
   biteCooldown = 0;
+  /** Walking speed on land, set by GameScene each frame out of the water (-1 = in the water: use the body's velocity). */
+  landSpeed = -1;
   /** Seconds since this fish last took damage (drives regen). */
   sinceHurt = 99;
   /** Seconds of post-hit invulnerability left (player only). */
@@ -542,7 +544,8 @@ export class Fish extends Phaser.Physics.Arcade.Sprite {
     this.biteAnim = Math.max(0, this.biteAnim - dt);
     this.celebrateAnim = Math.max(0, this.celebrateAnim - dt);
     let frame: string;
-    const speed = this.arcadeBody.velocity.length();
+    // On land the body is moved by GameScene (no velocity): it tells us the walking speed in `landSpeed`.
+    const speed = this.landSpeed >= 0 ? this.landSpeed : this.arcadeBody.velocity.length();
     const still = speed < this.cruiseSpeed * 0.12 && !this.stunned;
     const seq = frames.biteSeq && frames.biteSeq.length ? frames.biteSeq : frames.bite ? [frames.bite] : null;
     if (this.jaw) {
@@ -581,10 +584,14 @@ export class Fish extends Phaser.Physics.Arcade.Sprite {
       frame = frames.rest;
     } else {
       this.idleClock = 0;
-      // Paddle faster the faster we swim.
-      // With a studio speed: that many frames per second at cruising speed, a third of it when slow.
-      this.animClock += fps?.swim ? dt * fps.swim * (1 / 3 + (speed / this.cruiseSpeed) * (2 / 3)) : dt * (2 + (speed / this.cruiseSpeed) * 6);
-      frame = frames.swim[Math.floor(this.animClock) % frames.swim.length];
+      // Walking on land: the `walk` pose when the design has one; otherwise the swim frames.
+      const walk = this.landSpeed >= 0 ? (frames as { walk?: string[] }).walk : undefined;
+      const seq = walk?.length ? walk : frames.swim;
+      const pfps = walk?.length ? (fps as { walk?: number } | undefined)?.walk : fps?.swim;
+      // Paddle (or step) faster the faster we go. With a studio speed: that many frames per second at cruising speed, a
+      // third of it when slow.
+      this.animClock += pfps ? dt * pfps * (1 / 3 + (speed / this.cruiseSpeed) * (2 / 3)) : dt * (2 + (speed / this.cruiseSpeed) * 6);
+      frame = seq[Math.floor(this.animClock) % seq.length];
     }
     if (this.frame.name !== frame) this.setFrame(frame, false, false);
   }

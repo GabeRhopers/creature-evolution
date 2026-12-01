@@ -2714,6 +2714,19 @@
     "elder_croc": {
       "name": "Elder Croc",
       "blurb": "Old, slow and very tough. Lunge, Death Roll, Crushing Bite.",
+      "land": {
+        "_comment": "Amphibious (Dec 1): the Elder Croc swims as before (full speed, no breath limit) and walks on land like the raptor (walk pose from its sheet, the D-pad on land). It starts at sea.",
+        "amphibious": true,
+        "walkSpeed": 170,
+        "jumpSpeed": 560,
+        "gravity": 2200,
+        "airSpeedMax": 260,
+        "exitJumpSpeed": 760,
+        "breathSeconds": 60,
+        "breathRefill": 4,
+        "drownDamagePerSecond": 0,
+        "swimSpeedMul": 1
+      },
       "stages": {
         "hatchling": {
           "skin": "elder_croc-hatchling",
