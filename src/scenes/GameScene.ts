@@ -464,6 +464,9 @@ export class GameScene extends Phaser.Scene implements AIWorld {
         intent.sprint = false;
       }
       this.lastIntentStrength = intent.strength;
+      // Letting go of up (anywhere: on land, in the air or swimming) readies the next jump. Before, it was only noticed on land,
+      // so letting go mid-air and pushing up again on landing never jumped.
+      if (intent.dirY > -0.3 || intent.strength <= 0.3) this.jumpReady = true;
       this.guardPlayer(dt);
       if (this.landState === 'water') {
         this.player.swim(intent, dt);
@@ -2768,10 +2771,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   /** A fresh push mostly upward: the stick or keys point up more than sideways. */
   private jumpPressed(intent: { dirX: number; dirY: number; strength: number }): boolean {
     const up = intent.strength > 0.3 && intent.dirY < -0.7 && -intent.dirY > Math.abs(intent.dirX);
-    if (!up) {
-      if (intent.dirY > -0.3 || intent.strength <= 0.3) this.jumpReady = true;
-      return false;
-    }
+    if (!up) return false;
     if (!this.jumpReady) return false;
     this.jumpReady = false;
     return true;

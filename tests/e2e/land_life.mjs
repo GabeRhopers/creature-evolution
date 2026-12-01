@@ -41,7 +41,11 @@ await G(() => {
   c.s.x = m.x + 4; c.s.moving = false; c.s.t = 99; window.__ate = 0;
 });
 await p.keyboard.down('Space'); await p.waitForTimeout(200); await p.keyboard.up('Space');
-ok(await waitFor((bf) => window.game.scene.getScene('Game').landLife.critters.filter((k) => k.gone > 0).length > bf.gone, 5000, before), 'EAT on land bites a critter and eats it');
+const ate1 = await waitFor((bf) => window.game.scene.getScene('Game').landLife.critters.filter((k) => k.gone > 0).length > bf.gone, 8000, before);
+if (!ate1) console.log('debug', await G(() => { const g = window.game.scene.getScene('Game'), m = g.player.mouthPoint(), b = g.pendingBites.get(g.playerCreature);
+  return JSON.stringify({ ls: g.landState, m: [m.x | 0, m.y | 0], cd: g.player.biteCooldown, bite: b ? b.phase : null, paused: window.game.scene.isPaused('Game'), focus: document.activeElement?.id,
+    near: g.landLife.critters.filter((k) => k.img.visible).map((k) => [k.kind, k.s.x | 0, k.span.y, k.gone]).slice(0, 6) }); }));
+ok(ate1, 'EAT on land bites a critter and eats it');
 // Every kind can be eaten: bring one of each in front of the jaws (on the raptor's own ground) and bite.
 for (const kind of ['chicken', 'lizard', 'crab', 'penguin']) {
   // Ready to bite again (the game runs slowly in CI): no bite in progress, cooldown over.
