@@ -42,9 +42,40 @@ await G(() => {
 });
 await p.keyboard.down('Space'); await p.waitForTimeout(200); await p.keyboard.up('Space');
 ok(await waitFor((bf) => window.game.scene.getScene('Game').landLife.critters.filter((k) => k.gone > 0).length > bf.gone, 5000, before), 'EAT on land bites a critter and eats it');
+// Every kind can be eaten: bring one of each in front of the jaws (on the raptor's own ground) and bite.
+for (const kind of ['chicken', 'lizard', 'crab', 'penguin']) {
+  // Ready to bite again (the game runs slowly in CI): no bite in progress, cooldown over.
+  await waitFor(() => { const g = window.game.scene.getScene('Game'); return !g.pendingBites.has(g.playerCreature) && g.player.biteCooldown <= 0; }, 8000);
+  const okKind = await G((kind) => {
+    const g = window.game.scene.getScene('Game'), ll = g.landLife, m = g.player.mouthPoint();
+    const feet = g.player.y + g.player.arcadeBody.halfHeight * 0.85;
+    const c = ll.critters.find((k) => k.kind === kind && k.gone <= 0);
+    if (!c) return false;
+    c.span = { ...c.span, x0: m.x - 200, x1: m.x + 200, y: feet }; c.s.x = m.x + 6; c.s.moving = false; c.s.t = 99;
+    c.img.setVisible(true).setPosition(c.s.x, feet);
+    window.__k = c; return true;
+  }, kind);
+  await p.keyboard.down('Space'); await p.waitForTimeout(150); await p.keyboard.up('Space');
+  ok(okKind && await waitFor(() => window.__k.gone > 0, 5000), `a ${kind} can be eaten`);
+}
 const after = await G(() => { const g = window.game.scene.getScene('Game'); return { xp: g.player.xp, lvl: g.player.level }; });
 ok(after.lvl > before.lvl || after.xp > before.xp, `it gives XP (${before.xp} -> ${after.xp})`);
 if (shots) await p.screenshot({ path: `${shots}/land_life_bite.png` });
+
+// Getting on the islands is easy: from the water beside the Home Island, jump out (up) and push toward it: the raptor climbs on.
+await G(() => {
+  const g = window.game.scene.getScene('Game'), isl = g.terrain.islands.list.find((i) => i.shape === 'home');
+  // Find the island's right edge at the waterline and swim just beside it.
+  const right = isl.left + isl.width;
+  g.landState = 'water'; g.player.arcadeBody.moves = true;
+  g.player.arcadeBody.reset(right + 40, 288 + 30); g.player.arcadeBody.setVelocity(0, -60); g.breath = 60;
+  g.cameras.main.centerOn(right, 288);
+});
+await p.keyboard.down('ArrowUp'); await p.keyboard.down('ArrowLeft');
+const climbed = await waitFor(() => { const g = window.game.scene.getScene('Game'); return g.landState === 'land' && g.terrain.islands.islandAt(g.player.x)?.shape === 'home'; }, 15000);
+await p.keyboard.up('ArrowLeft'); await p.keyboard.up('ArrowUp');
+ok(climbed, 'from the water beside an island, up + toward it climbs onto it');
+if (shots) await p.screenshot({ path: `${shots}/land_life_climb.png` });
 
 // Air spot: underwater with little breath left, in the bubbles, breath comes back.
 const at = await G(() => {

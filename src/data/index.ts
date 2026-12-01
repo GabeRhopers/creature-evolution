@@ -174,6 +174,8 @@ export interface LandHero {
   gravity: number;
   /** Fastest sideways speed in the air (px/s): a lunge or a run never flings it across the sea. */
   airSpeedMax: number;
+  /** Upward speed jumping out of the water at the surface (strong enough to reach an island's top from beside it). */
+  exitJumpSpeed: number;
   breathSeconds: number;
   breathRefill: number;
   drownDamagePerSecond: number;

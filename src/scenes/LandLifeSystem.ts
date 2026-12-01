@@ -138,11 +138,15 @@ export class LandLifeSystem {
     let best: Critter | null = null;
     let bd = Infinity;
     for (const c of this.critters) {
-      if (c.gone > 0) continue;
-      const kind = this.cfg.kinds[c.kind];
-      const cy = c.span.y - kind.radius;
-      const d = Math.hypot(c.s.x - mx, cy - my);
-      if (d <= reach + kind.radius && d < bd) {
+      if (c.gone > 0 || !c.img.visible) continue;
+      // Measured against the drawn body (a long lizard or a tall penguin), not just its center, so any critter the jaws
+      // touch is eaten (Nov 30: some could not be eaten).
+      const hw = c.img.displayWidth / 2;
+      const top = c.img.y - c.img.displayHeight;
+      const nx = Phaser.Math.Clamp(mx, c.img.x - hw, c.img.x + hw);
+      const ny = Phaser.Math.Clamp(my, top, c.img.y);
+      const d = Math.hypot(nx - mx, ny - my);
+      if (d <= reach && d < bd) {
         bd = d;
         best = c;
       }

@@ -2606,7 +2606,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     if (lh && intent && intent.dirY < -0.5 && p.y - p.size <= BALANCE.world.surfaceY + 8 && body.velocity.y < 0) {
       this.landState = 'air';
       this.jumpReady = false; // let go of up before the next jump on land
-      body.setVelocity(Phaser.Math.Clamp(body.velocity.x, -lh.airSpeedMax, lh.airSpeedMax), -lh.jumpSpeed * 0.85);
+      body.setVelocity(Phaser.Math.Clamp(body.velocity.x, -lh.airSpeedMax, lh.airSpeedMax), -lh.exitJumpSpeed);
       this.sfx.splash();
       this.burst(p.x, BALANCE.world.surfaceY, p.size * 0.5);
       return;
@@ -2647,7 +2647,14 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       const m = land.moveBox(p.x, p.y + foot, half, height, body.velocity.x, body.velocity.y, dt);
       body.reset(m.x, m.feet - foot);
       body.setVelocity(m.vx, m.vy);
-      if (m.landed) {
+      const grab = m.landed ? null : this.ledgeGrab(m.x, m.feet, half, intent, m.bumped);
+      if (grab) {
+        // Ledge grab: pulled up onto the top of the block it was jumping at.
+        body.reset(grab.x, grab.feet - foot);
+        body.setVelocity(0, 0);
+        this.landState = 'land';
+        this.burst(grab.x, grab.feet, p.size * 0.3);
+      } else if (m.landed) {
         this.landState = 'land';
         this.burst(p.x, m.feet, p.size * 0.3);
       } else if (m.vy > 0 && p.y > surfaceY + 6) {
@@ -2683,6 +2690,26 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       }
     }
     p.pose(dt);
+  }
+
+  /**
+   * Ledge grab (Nov 30, "make it easier to get on the islands"): in the air, pushing toward an island's side (or bumping it), if
+   * the top of the blocks just ahead is no more than `land.ledgeGrab` px above the feet, the hero climbs onto it. Returns where
+   * it stands, or null.
+   */
+  private ledgeGrab(x: number, feet: number, half: number, intent: { dirX: number; strength: number }, bumped: boolean): { x: number; feet: number } | null {
+    const dir = intent.strength > 0.2 && Math.abs(intent.dirX) > 0.3 ? Math.sign(intent.dirX) : 0;
+    if (!dir && !bumped) return null;
+    const land = this.terrain.islands;
+    const look = dir || (this.player.heading && Math.cos(this.player.heading) < 0 ? -1 : 1);
+    const ax = x + look * (half + TILE * 0.5);
+    const top = land.topAt(ax);
+    if (top === null || top > BALANCE.world.surfaceY) return null;
+    if (feet < top - 2 || feet - top > BALANCE.land.ledgeGrab) return null;
+    // Stand fully on the top, clear of the wall.
+    const nx = ax + look * Math.max(0, half - TILE * 0.5 + 2);
+    if (land.boxHits(nx - half, top - TILE, nx + half, top - 0.5) || !land.standing(nx, top, half)) return null;
+    return { x: nx, feet: top };
   }
 
   /** Up was let go since the last jump (a land hero jumps once per push). */
