@@ -81,10 +81,12 @@ describe('islands built from blocks (Nov 30)', () => {
   it('every shipped template is a tidy grid that fits in the sky', () => {
     for (const [name, sh] of Object.entries(shapes)) {
       const n = sh.rows[0].length;
-      expect(sh.rows.every((r) => r.length === n && /^[#.]+$/.test(r)), name).toBe(true);
+      // '=' semi-solid ledges, '*' gems and '^' the summit flag are allowed too (the Trench Mountain).
+      expect(sh.rows.every((r) => r.length === n && /^[#.=*^]+$/.test(r)), name).toBe(true);
       expect(sh.water, name).toBeGreaterThanOrEqual(1);
       expect(sh.water, name).toBeLessThan(sh.rows.length);
-      expect(sh.water * TILE, name).toBeLessThanOrEqual(S - 16);
+      // Above the water it fits in the sky, which reaches `skyAbove` past the top of the world.
+      expect(sh.water * TILE, name).toBeLessThanOrEqual(S + balance.world.skyAbove - 16);
     }
     for (const d of balance.terrain.islands as IslandDef[]) expect(shapes[d.shape], d.shape).toBeDefined();
   });
@@ -98,5 +100,32 @@ describe('islands built from blocks (Nov 30)', () => {
     const hit = t.resolve(mid, t.ceilAt(mid) + 5, 20)!;
     expect(hit.ny).toBe(1);
     expect(t.isSolid(hit.x, hit.y, 19)).toBe(false);
+  });
+});
+
+describe('semi-solid ledges (Dec 1, the Trench Mountain)', () => {
+  // A ledge '=' two blocks wide, 2 rows above a floor.
+  const shapes2 = { s: { rows: ['..==..', '......', '######', '######'], water: 3 } };
+  const isls = new TileIslands([{ x: 1000, shape: 's' }], shapes2, 100000, 288);
+  const isl = isls.list[0];
+  const ledgeTop = isl.top;
+  const lx = isl.left + TILE * 2.5;
+  it('catches feet coming down onto it', () => {
+    const m = isls.moveBox(lx, ledgeTop - 40, 8, 30, 0, 400, 0.2);
+    expect(m.landed).toBe(true);
+    expect(m.feet).toBe(ledgeTop);
+    expect(isls.standing(lx, ledgeTop, 8)).toBe(true);
+  });
+  it('lets a jump pass up through it, and dropping goes through', () => {
+    const up = isls.moveBox(lx, ledgeTop + TILE * 2, 8, 30, 0, -500, 0.2);
+    expect(up.bumped).toBe(false);
+    expect(up.feet).toBeLessThan(ledgeTop);
+    const down = isls.moveBox(lx, ledgeTop, 8, 30, 0, 400, 0.1, true);
+    expect(down.landed).toBe(false);
+    expect(isls.standing(lx, ledgeTop, 8, true)).toBe(false);
+  });
+  it('is not a wall and not solid under water', () => {
+    expect(isls.moveBox(isl.left, ledgeTop, 8, 30, 300, 0, 0.2).bumped).toBe(false);
+    expect(isls.solidAt(lx, ledgeTop + 10)).toBe(false);
   });
 });

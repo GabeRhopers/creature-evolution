@@ -138,11 +138,13 @@ export function mapChecks(m: MapModel): MapIssue[] {
     if (narrow < CHECKS.passage)
       out.push({ level: narrow <= 0 ? 'error' : 'warn', text: `Under the ${isl.style ?? 'sand'} island only ${Math.max(0, Math.round(narrow))} px of water is left`, x: at, thing: `island:${i}` });
   });
-  // Islands overlapping each other (cave rocks overlap on purpose: together they roof the Trench).
+  // Islands overlapping each other (cave rocks overlap on purpose: together they roof the Trench; the Trench Mountain stands
+  // on that roof).
   const isl = terrain.islands.list.map((t) => ({ ...t, i: t.index })).sort((a, c) => a.left - c.left);
   for (let i = 1; i < isl.length; i++) {
     const a = isl[i - 1], c = isl[i];
-    if (a.style === 'cave' && c.style === 'cave') continue;
+    const onRoof = (s?: string) => s === 'cave' || s === 'mountain';
+    if (onRoof(a.style) && onRoof(c.style)) continue;
     if (c.left < a.left + a.width) out.push({ level: 'warn', text: `Two islands overlap (${a.style ?? 'sand'} and ${c.style ?? 'sand'})`, x: (a.x + c.x) / 2, thing: `island:${c.i}` });
   }
   // Big scenery pieces drawn over each other (small ones like chests, cannons and vents sit next to them on purpose).

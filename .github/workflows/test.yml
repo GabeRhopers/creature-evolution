@@ -50,7 +50,7 @@ jobs:
           - shard: world
             suites: region_twists boss offline perf coach playlog nest
           - shard: sea and map
-            suites: terrain world land islands structures map map_edit
+            suites: terrain world land islands structures map map_edit mountain
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

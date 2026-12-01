@@ -178,6 +178,7 @@ const ISLAND_LOOK: Record<IslandStyle, { body: string[]; wet: string[]; cap: str
   iceberg: { body: [C.white, C.mist], wet: [C.mist, C.stone, C.grey], cap: [C.white, C.white], wetCap: [C.mist, C.stone], edge: C.stone, speck: C.cyan },
   volcano: { body: [C.slate, C.navy], wet: [C.navy, C.ink, C.ink], cap: [C.grey, C.slate], wetCap: [C.slate, C.navy], edge: C.ink, speck: C.orange },
   cave: { body: [C.grey, C.slate], wet: [C.slate, C.navy, C.ink], cap: [C.leafDark, C.grey], wetCap: [C.grey, C.slate], edge: C.ink, speck: C.slate },
+  mountain: { body: [C.grey, C.slate], wet: [C.slate, C.navy, C.ink], cap: [C.white, C.mist], wetCap: [C.grey, C.slate], edge: C.ink, speck: C.stone },
 };
 
 /** Where an island drawing goes: its top-left in world px (the drawing reaches above and below the blocks for decoration). */
@@ -287,6 +288,22 @@ export function makeTileIsland(scene: Phaser.Scene, key: string, isl: TileIsland
       }
     }
   }
+  // Semi-solid ledges: wooden planks with a dark outline (stand on them; jump up through them).
+  for (let rr = 0; rr < isl.rows; rr++)
+    for (let cc = 0; cc < isl.cols; cc++) {
+      if (!isl.semi?.[rr]?.[cc]) continue;
+      const x0 = cc * B, y0 = rr * B + decoTop;
+      const left = !isl.semi[rr][cc - 1], right = !isl.semi[rr][cc + 1];
+      for (let x = 0; x < B; x++) {
+        const end = (left && x === 0) || (right && x === B - 1);
+        px(g, x0 + x, y0, C.ink);
+        px(g, x0 + x, y0 + 1, end ? C.ink : x % 4 === 3 ? C.bark : C.clay);
+        px(g, x0 + x, y0 + 2, end ? C.ink : C.brown);
+        px(g, x0 + x, y0 + 3, C.ink);
+      }
+      // A little support under the plank's middle.
+      if (cc % 2 === 0) for (let k = 4; k < 7; k++) px(g, x0 + 3, y0 + k, k === 6 ? C.ink : C.bark);
+    }
   add(scene, key, c);
   return { key, x: isl.left, y: isl.top - decoTop * P };
 }
