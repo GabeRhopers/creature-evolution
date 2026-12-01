@@ -50,7 +50,11 @@ Owner tests mostly on an **iPad** (touch) and a laptop (keyboard/mouse).
 - `src/ui/menu.ts` + overlays in `index.html`: home screen (game runs in attract mode behind it,
   `GameScene.menuMode`), how to play, options, credits, pause menu, best record (localStorage).
   Scene API: `startPlay(difficulty)`, `restartRun()`, `goHome()`; events `ce:pause`, `ce:home`, `ce:run`.
-- Developer buttons (TUNE, GROW) only appear with `?dev=1`.
+- Developer buttons (TUNE, GROW) appear with `?dev=1` or Options > Testing > Developer buttons.
+- **Options > Testing** (Dec 1, `src/ui/testSettings.ts`, `ce.test`, device-wide): the next NEW run starts at a chosen level (crabs below
+  it count as beaten), in a chosen region (a land hero on an island there), with every gate open, and/or can't die (`testNoDeath`:
+  `playerDied` heals instead); `GameScene.applyTestStart`. Runs with any of it on (`testRun`) keep no records. Options is grouped:
+  game settings, Testing and admin (Testing, Enemy settings, Performance meter, Problem log, Playtest log), Your data. E2E: `test_options.mjs`.
 - `src/ui/tuning.ts`: live slider panel (` key or TUNE button) for feel tuning.
 
 ## Player character

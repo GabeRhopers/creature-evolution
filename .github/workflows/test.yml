@@ -40,7 +40,7 @@ jobs:
       matrix:
         include:
           - shard: saves
-            suites: stages framework roundtrip save_e2e perks slots studio_save sargasso
+            suites: stages framework roundtrip save_e2e perks slots studio_save sargasso test_options
           - shard: heroes
             suites: mosa shark fang elder skins spino raptor raptor_touch land_life
           - shard: creatures and fights
