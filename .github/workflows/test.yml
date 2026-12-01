@@ -42,13 +42,13 @@ jobs:
           - shard: saves
             suites: stages framework roundtrip save_e2e perks slots studio_save sargasso
           - shard: heroes
-            suites: mosa shark fang elder skins spino raptor nest
+            suites: mosa shark fang elder skins spino raptor raptor_touch land_life
           - shard: creatures and fights
             suites: crab enemies creatures tides stomach areas enemy_settings hud spawn_factors trench crowd kelp bite_timeline fisher
           - shard: controls
             suites: gamepad pad_map studio_game studio_restore daynight music gates
           - shard: world
-            suites: region_twists boss offline perf coach playlog
+            suites: region_twists boss offline perf coach playlog nest
           - shard: sea and map
             suites: terrain world land islands structures map map_edit
     steps:
