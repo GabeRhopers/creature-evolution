@@ -202,6 +202,13 @@ export function makeTileIsland(scene: Phaser.Scene, key: string, isl: TileIsland
   const [c, g] = canvas(w, h);
   const r = rng(500 + isl.index);
   const solid = (cc: number, rr: number) => cc >= 0 && cc < isl.cols && rr >= 0 && rr < isl.rows && isl.solid[rr][cc];
+  // Irregular edges (Dec 1, Hollow Knight mood): the blocks are still what you collide with, but the drawing rounds the
+  // outer corners, nibbles the sides (0-2 art px, in runs) and hangs little rock drips under wet overhangs. A fill pass
+  // marks every painted pixel, then an outline pass draws the dark edge wherever a painted pixel meets the open.
+  const mask = new Uint8Array(w * h);
+  const fill = new Array<string>(w * h);
+  const nib = (a: number, b: number) => { const v = hash01(Math.floor(a / 3) + isl.index * 131, b); return v < 0.45 ? 0 : v < 0.85 ? 1 : 2; };
+  const R = 3, RB = 6; // corner radius (top, bottom), art px
   for (let rr = 0; rr < isl.rows; rr++)
     for (let cc = 0; cc < isl.cols; cc++) {
       if (!solid(cc, rr)) continue;
@@ -211,18 +218,73 @@ export function makeTileIsland(scene: Phaser.Scene, key: string, isl: TileIsland
       for (let y = 0; y < B; y++)
         for (let x = 0; x < B; x++) {
           const ax = cc * B + x, ay = rr * B + y;
+          // Carve: rounded outer corners, nibbled sides and bottoms (tops stay flat: that is where you stand).
+          // Bottom corners round more (6 px) than top ones (3 px, where you stand).
+          const Rc = y >= B / 2 ? RB : R;
+          const cx = x < Rc ? Rc - x : x >= B - Rc ? x - (B - 1 - Rc) : 0;
+          const cy = y < Rc ? Rc - y : y >= B - Rc ? y - (B - 1 - Rc) : 0;
+          const cornerL = x < Rc && openL, cornerR = x >= B - Rc && openR, cornerT = y < Rc && openT, cornerB = y >= B - Rc && openB;
+          if ((cornerL || cornerR) && (cornerT || cornerB) && cx * cx + cy * cy > Rc * Rc) continue;
+          if (openL && x < nib(ay, 1)) continue;
+          if (openR && B - 1 - x < nib(ay, 2)) continue;
+          if (openB && rr > 0 && B - 1 - y < nib(ax, 3)) continue;
           let col: string;
-          const edge = (openT && y === 0) || (openB && y === B - 1) || (openL && x === 0) || (openR && x === B - 1);
-          if (edge) col = look.edge;
-          else if (openT && y <= 2) col = (wet ? look.wetCap : look.cap)[y === 1 ? 0 : 1];
+          if (openT && y >= 1 && y <= 2) col = (wet ? look.wetCap : look.cap)[y === 1 ? 0 : 1];
           else {
             const pal = wet ? look.wet : look.body;
             const k = wet ? Math.min(pal.length - 1, Math.floor(depth * pal.length + (bayer(ax, ay) - 0.5))) : bayer(ax, ay) < 0.25 ? 1 : 0;
             col = pal[Math.max(0, k)];
             if (hash01(ax + isl.index * 977, ay) < 0.03) col = look.speck;
           }
-          px(g, ax, ay + decoTop, col);
+          const i = (ay + decoTop) * w + ax;
+          mask[i] = 1;
+          fill[i] = col;
         }
+      // Drips: little stalactites under wet overhangs (and icicles under icebergs).
+      if (wet && openB && rr + 1 < isl.rows && hash01(cc * 7 + isl.index, rr) < 0.45) {
+        const x0 = cc * B + 2 + Math.floor(hash01(cc, rr * 3 + isl.index) * (B - 4));
+        const len = 3 + Math.floor(hash01(cc * 3, rr + isl.index) * 6);
+        for (let k = 0; k < len; k++) {
+          const half = k < len / 3 ? 1 : 0;
+          for (let dx = -half; dx <= half; dx++) {
+            const ax = x0 + dx, ay = (rr + 1) * B + k + decoTop;
+            if (ax < 0 || ax >= w || ay >= h) continue;
+            const i = ay * w + ax;
+            if (mask[i]) continue;
+            mask[i] = 1;
+            fill[i] = look.wet[Math.min(look.wet.length - 1, 1)];
+          }
+        }
+      }
+    }
+  // Fillets: under the water, the inside corners of the steps on an island's underside are filled with a curve, so the
+  // stairs read as one rough rock (a few art px into open water; nothing you can stand on).
+  const F = 5;
+  for (let rr = isl.above; rr < isl.rows; rr++)
+    for (let cc = 0; cc < isl.cols; cc++) {
+      if (solid(cc, rr) || !solid(cc, rr - 1)) continue;
+      const depth = (rr - isl.above) / Math.max(1, isl.rows - isl.above);
+      for (const side of [-1, 1]) {
+        if (!solid(cc + side, rr)) continue;
+        for (let y = 0; y < F; y++)
+          for (let k = 0; k < F; k++) {
+            if ((F - k) * (F - k) + (F - y) * (F - y) <= F * F) continue;
+            const x = side < 0 ? k : B - 1 - k;
+            const ax = cc * B + x, ay = rr * B + y;
+            const i = (ay + decoTop) * w + ax;
+            if (mask[i]) continue;
+            mask[i] = 1;
+            fill[i] = look.wet[Math.min(look.wet.length - 1, Math.floor(depth * look.wet.length))];
+          }
+      }
+    }
+  // Outline: a painted pixel next to the open (or the drawing's edge) is dark.
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!mask[i]) continue;
+      const open = x === 0 || x === w - 1 || y === 0 || y === h - 1 || !mask[i - 1] || !mask[i + 1] || !mask[i - w] || !mask[i + w];
+      px(g, x, y, open ? look.edge : fill[i]);
     }
   // Tops above the water (for decoration).
   const tops: Array<{ c: number; row: number }> = [];

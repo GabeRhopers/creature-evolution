@@ -2,10 +2,11 @@ import Phaser from 'phaser';
 import { Brain, type AIWorld, type Creature } from '../ai/Brain';
 import { BALANCE, getSpecies } from '../data';
 import { Fish, NO_INTENT, type SwimIntent } from '../entities/Fish';
-import { bossPhase, type ArenaLayout, type BossDef, type BossMode } from '../systems/bosses';
+import { bossPhase, ringColor, type ArenaLayout, type BossDef, type BossMode } from '../systems/bosses';
 
 /**
- * Bosses (balance.json "bosses"). The first is the Electric Eel in the Coral Cave (entrance in the Coral Sea, level 15):
+ * Bosses (balance.json "bosses"): the Electric Eel, The Kraken (Lava Grotto) and Old Orca (Orca Hall) share these moves,
+ * with their own labels and ring colors. The first is the Electric Eel in the Coral Cave (entrance in the Coral Sea, level 15):
  * a guardian in its own arena, a separate screen below the world (GameScene asks before you enter and before you leave;
  * it appears when you come in) that fights with telegraphed moves. Pure rules live in
  * src/systems/bosses.ts; GameScene owns creatures, damage and saving, and calls in through `BossHost`.
@@ -128,7 +129,7 @@ export class BossSystem {
       case 'charge':
         this.drawRing(a, a.t / a.def.shock.telegraph);
         if (a.t >= a.def.shock.telegraph) {
-          this.zap(a, f.x, f.y, a.def.shock.radius, a.def.shock.hpFraction, a.def.shock.stunSeconds, 'ZAP!');
+          this.zap(a, f.x, f.y, a.def.shock.radius, a.def.shock.hpFraction, a.def.shock.stunSeconds, a.def.moveText ?? 'ZAP!');
           a.shockIn = a.def.shock.every * (phase2 ? 0.7 : 1);
           this.setMode(a, 'hunt');
         }
@@ -138,7 +139,7 @@ export class BossSystem {
           this.setMode(a, 'gulp');
           a.leaped = false;
           h.sfx('gulp');
-          h.popup('GULP! Bite it now!', f.x, f.y - f.size * 1.5, '#fee761');
+          h.popup(a.def.weakText ?? 'GULP! Bite it now!', f.x, f.y - f.size * 1.5, '#fee761');
         }
         break;
       case 'gulp':
@@ -146,7 +147,7 @@ export class BossSystem {
           // Like a real eel leaping at a threat at the surface: it shocks anyone near the air hole.
           a.leaped = true;
           f.playCelebrate();
-          this.zap(a, a.brain.air.x, a.brain.air.y, a.def.leap.radius, a.def.leap.hpFraction, a.def.shock.stunSeconds, 'LEAP SHOCK!');
+          this.zap(a, a.brain.air.x, a.brain.air.y, a.def.leap.radius, a.def.leap.hpFraction, a.def.shock.stunSeconds, a.def.leapText ?? 'LEAP SHOCK!');
         }
         if (a.t >= a.def.breath.gulp) {
           a.breathIn = a.def.breath.every * (phase2 ? 0.8 : 1);
@@ -188,7 +189,7 @@ export class BossSystem {
     const g = a.ring;
     g.clear();
     const flicker = Math.floor(a.t * 12) % 2 === 0;
-    g.lineStyle(6, 0xfee761, flicker ? 0.9 : 0.5);
+    g.lineStyle(6, ringColor(a.def), flicker ? 0.9 : 0.5);
     g.strokeCircle(f.x, f.y, a.def.shock.radius * Math.min(1, 0.35 + k * 0.65));
     g.lineStyle(2, 0xffffff, 0.6);
     g.strokeCircle(f.x, f.y, a.def.shock.radius);
@@ -198,7 +199,7 @@ export class BossSystem {
   private zap(a: Active, x: number, y: number, radius: number, hpFraction: number, stun: number, label: string): void {
     const h = this.host;
     const flash = h.scene.add.graphics().setDepth(7);
-    flash.fillStyle(0xfee761, 0.35).fillCircle(x, y, radius);
+    flash.fillStyle(ringColor(a.def), 0.35).fillCircle(x, y, radius);
     flash.lineStyle(8, 0xffffff, 0.9).strokeCircle(x, y, radius);
     h.scene.tweens.add({ targets: flash, alpha: 0, duration: 380, onComplete: () => flash.destroy() });
     h.sfx('zap');

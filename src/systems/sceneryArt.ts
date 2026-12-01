@@ -369,3 +369,88 @@ export function makeFarIslands(scene: Phaser.Scene, key: string, w: number, h: n
   }
   add(scene, key, c);
 }
+
+// ------------------------------------------------------------------ depth layers (Dec 1, Hollow Knight mood)
+
+/**
+ * Back layer: tall ruined stone spires, broken arches and hanging chains, one flat dark color (the caller fades it),
+ * seamless across `w`. Original art in the mood of Hollow Knight's layered caverns. Origin at the bottom.
+ */
+export function makeBackSpires(scene: Phaser.Scene, key: string, w: number, h: number): void {
+  if (scene.textures.exists(key)) return;
+  const r = rng(71);
+  const [c, g] = canvas(w, h);
+  const dot = (x: number, y: number) => { if (y >= 0 && y < h) px(g, ((Math.round(x) % w) + w) % w, Math.round(y), C.ink); };
+  const spires: Array<{ x: number; top: number; hw: number }> = [];
+  for (let i = 0; i < 4; i++) {
+    const x = ((i + 0.2 + r() * 0.6) / 4) * w, top = h * (0.1 + r() * 0.5), hw = 5 + r() * 7;
+    spires.push({ x, top, hw });
+    for (let y = Math.round(top); y < h; y++) {
+      const t = (y - top) / (h - top);
+      const half = hw * (0.08 + 0.92 * Math.pow(t, 0.7)) * (1 + 0.6 * Math.pow(t, 6)) + (hash(y, i) < 0.15 ? 1 : 0);
+      for (let dx = -half; dx <= half; dx++) dot(x + dx, y);
+    }
+    // A pointed tip and a couple of side thorns.
+    for (let k = 1; k < 8; k++) dot(x + (k % 2), top - k);
+    for (let s = 0; s < 3; s++) {
+      const ty = top + (h - top) * (0.2 + r() * 0.5), dir = r() < 0.5 ? -1 : 1;
+      for (let k = 0; k < 6; k++) dot(x + dir * (hw * 0.5 + k), ty - k * 0.6);
+    }
+  }
+  // Broken arches between neighbors, and chains hanging from them.
+  for (let i = 0; i < spires.length - 1; i += 2) {
+    const a = spires[i], b = spires[i + 1];
+    const y0 = Math.max(a.top, b.top) + 10, span = b.x - a.x, rise = Math.min(18, span * 0.3);
+    for (let x = a.x; x <= b.x; x++) {
+      if (Math.abs(x - (a.x + span * 0.62)) < 3) continue; // the break
+      const t = (x - a.x) / span, y = y0 - Math.sin(t * Math.PI) * rise;
+      for (let k = 0; k < 3; k++) dot(x, y + k);
+    }
+    const cx = a.x + span * 0.3, cy = y0 - Math.sin(0.3 * Math.PI) * rise + 3;
+    for (let k = 0; k < 14; k++) if (k % 3 !== 2) dot(cx, cy + k);
+    for (let k = -1; k <= 1; k++) dot(cx + k, cy + 15);
+  }
+  add(scene, key, c);
+}
+
+/**
+ * Front layer: dark thorny stalks and fronds on the seabed, drawn in front of the fish (sparse, so they only frame the
+ * view). Seamless across `w`, origin at the bottom.
+ */
+export function makeFrontThorns(scene: Phaser.Scene, key: string, w: number, h: number): void {
+  if (scene.textures.exists(key)) return;
+  const r = rng(83);
+  const [c, g] = canvas(w, h);
+  const dot = (x: number, y: number) => { if (y >= 0 && y < h) px(g, ((Math.round(x) % w) + w) % w, Math.round(y), C.ink); };
+  // A few clumps, far apart (most of the strip is empty).
+  for (let i = 0; i < 4; i++) {
+    const cx = ((i + 0.5) / 4) * w + (r() - 0.5) * w * 0.12;
+    // Rock lump.
+    const hw = 10 + r() * 10;
+    for (let x = -hw; x <= hw; x++) {
+      const top = h - 2 - 7 * Math.sqrt(Math.max(0, 1 - (x / hw) ** 2)) - (hash(x, i) < 0.3 ? 1 : 0);
+      for (let y = Math.round(top); y < h; y++) dot(cx + x, y);
+    }
+    // Curling stalks with thorns.
+    const n = 2 + Math.floor(r() * 3);
+    for (let s = 0; s < n; s++) {
+      let x = cx + (r() - 0.5) * hw, y = h - 6;
+      const tall = h * (0.35 + r() * 0.55), lean = (r() - 0.5) * 0.9, phase = r() * 6;
+      for (let k = 0; k < tall; k++) {
+        x += lean * 0.25 + Math.sin(k / 7 + phase) * 0.35;
+        y -= 1;
+        const thick = k < tall * 0.5 ? 1 : 0;
+        for (let dx = 0; dx <= thick; dx++) dot(x + dx, y);
+        if (k % 9 === 4) for (let t = 1; t <= 3; t++) dot(x + (k % 18 === 4 ? t : -t), y - t * 0.5);
+      }
+      // A curl at the tip.
+      for (let a = 0; a < 5.5; a += 0.35) dot(x + Math.cos(a) * 3 * (1 - a / 7), y - 3 + Math.sin(a) * 3 * (1 - a / 7));
+    }
+  }
+  add(scene, key, c);
+}
+
+function hash(a: number, b: number): number {
+  const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}

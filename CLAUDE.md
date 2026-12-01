@@ -102,6 +102,15 @@ idle and rest = the new idle (seedVersion 4, hatchling 6; `VERSIONS` in `egg_hat
 belly, pink mouth), turns every pose to face right and writes `elder_croc-*.json` (framework `elder_croc`, 100x56 canvas, same
 art for all stages; hatchling by `egg_hatchling.py`). Walk = swim (`move`; its first frame is `idle` and `rest`), bite =
 `attack`, the standing poses = the level-up roar (`celebrate`), the first hurt pose = `damage`.
+**Two more bosses, rough edges and depth layers (Dec 1, v0.83)**: `bosses.list` now has **The Kraken** (giant octopus, Lava
+Grotto at x 61500 in the Volcanic Rift, level 30) and **Old Orca** (Orca Hall at x 91000 in the Kelp Forest, level 45) next to the
+Electric Eel. Same arena and moves (BossSystem); optional per-boss flavor `moveText`, `leapText`, `weakText`, `ringColor`
+(`ringColor()` in bosses.ts). Achievements `kraken` and `orca`. E2E `bosses_more.mjs`. **Island edges** (makeTileIsland) are
+drawn irregular, visual only (the blocks are still what you collide with): rounded outer corners (3 px top, 6 px bottom), sides and
+undersides nibbled 0-2 px, curved fillets in the inside corners of wet undersides, little rock drips under wet overhangs; a fill
+pass then an outline pass. **Depth layers** in the mood of Hollow Knight (original art, sceneryArt.ts): `makeBackSpires` (ruined
+spires, broken arches, chains; scroll 0.85, alpha 0.22, depth -60) and `makeFrontThorns` (dark thorny stalks on the seabed in
+FRONT of the fish: scroll 1.25, depth 14). Texture widths keep the loop seamless (323 art px at 0.85, 375 at 1.25).
 **Elder Croc, new look and land (Dec 1)**: Rhopers' two sheets (`tools/elder/elder_{swim,walk}_sheet.jpg`, one row of 4 frames each,
 facing left, white background with bubbles) are now its default design: `tools/elder/convert_elder2.py` runs `build_elder2.mjs`
 (skin engine like the raptor; signature greens `#668c78`, `#516e5c`, `#436658`; seedVersion 4, hatchling 6). Poses: move = swim 1, 3,
