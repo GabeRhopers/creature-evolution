@@ -719,7 +719,9 @@ export class HudScene extends Phaser.Scene {
 
     // Stage ability button (SHELL / LUNGE / ROLL) with its cooldown pie.
     const ab = g.ability;
-    if (this.dashLabel.text !== ab.label) this.dashLabel.setText(ab.label);
+    // On land a land hero's Lunge is a pounce.
+    const abLabel = ab.label === 'LUNGE' && g.landHero && g.landState === 'land' ? 'POUNCE' : ab.label;
+    if (this.dashLabel.text !== abLabel) this.dashLabel.setText(abLabel);
     const cd = Phaser.Math.Clamp(ab.ratio, 0, 1);
     this.dashCool.clear();
     if (cd > 0) {

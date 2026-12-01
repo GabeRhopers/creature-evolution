@@ -94,7 +94,7 @@ const fighter = await G(() => {
   g.cameras.main.centerOn(x, f.span.y);
   return { kind: f.kind, count: ll.critters.filter((k) => ll.cfg.kinds[k.kind].hostile).length };
 });
-ok(!!fighter && fighter.count >= 3, `islands have fighters (${JSON.stringify(fighter)})`);
+ok(!!fighter && fighter.count >= 2, `islands have fighters (${JSON.stringify(fighter)})`);
 ok(await waitFor(() => window.__f.mode === 'windup' || window.__f.mode === 'charge', 6000), 'it sees the raptor and snorts');
 const hp0 = await G(() => window.game.scene.getScene('Game').player.maxHp);
 ok(await waitFor((h) => window.game.scene.getScene('Game').player.hp < h, 15000, hp0), 'it charges and hurts the raptor');

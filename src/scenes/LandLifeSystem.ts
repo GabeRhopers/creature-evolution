@@ -100,6 +100,8 @@ export class LandLifeSystem {
     // Fighters: one on every other long enough run.
     let turn = 0;
     for (const isl of host.islands) {
+      // Never on the Home Island: a new land hero starts there (and the Nest is there).
+      if (isl.shape === 'home') continue;
       for (const span of walkSpans(isl, TILE)) {
         const kinds = hostilesFor(span, this.cfg, TILE);
         if (!kinds.length || turn++ % 2 === 1) continue;

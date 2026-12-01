@@ -1437,7 +1437,7 @@ export function initMenu(game: Phaser.Game): void {
         const lt = profile.lifetime;
         const d = lt.deaths;
         return `<h4 class="nest-h">This run</h4>
-          <div class="nest-stats"><span>Level</span><b>${r.level}</b><span>Time</span><b>${clock(r.runTime)}</b><span>Plankton eaten</span><b>${r.stats.plankton}</b><span>Fish swallowed</span><b>${r.stats.fish}</b><span>Creatures defeated</span><b>${r.stats.kills}</b><span>Crabs beaten</span><b>${Math.floor(r.crabLevel / 10)}</b><span>Bosses beaten</span><b>${r.bosses}</b><span>Regions visited</span><b>${r.regions} of 7</b></div>
+          <div class="nest-stats"><span>Level</span><b>${r.level}</b><span>Time</span><b>${clock(r.runTime)}</b><span>Plankton eaten</span><b>${r.stats.plankton}</b><span>Fish and animals eaten</span><b>${r.stats.fish}</b><span>Creatures defeated</span><b>${r.stats.kills}</b><span>Crabs beaten</span><b>${Math.floor(r.crabLevel / 10)}</b><span>Bosses beaten</span><b>${r.bosses}</b><span>Regions visited</span><b>${r.regions} of 7</b></div>
           <h4 class="nest-h">All your runs</h4>
           <div class="nest-stats"><span>Runs</span><b>${lt.runs}</b><span>Best level</span><b>${profile.best.level}</b><span>Most defeated</span><b>${profile.best.kills}</b><span>Most fish</span><b>${profile.best.fish}</b><span>Swallowed or bitten</span><b>${d.swallowed + d.bitten}</b><span>Starved</span><b>${d.starved}</b><span>Dried out or out of breath</span><b>${d.dried + (d.drowned ?? 0)}</b></div>`;
       }
@@ -1734,21 +1734,34 @@ function drawProject(c: HTMLCanvasElement, p: StudioProject): void {
     if (!pose) return;
     const px = decodeFrame(pose.frames[0], p.w * p.h);
     // Crop to the drawn pixels, then scale by a whole number so every pixel stays square.
+    // Stray specks far from the body (sheet leftovers) would shrink the picture, so a pixel counts toward the crop only
+    // with at least two drawn neighbors.
+    const at = (x: number, y: number) => x >= 0 && y >= 0 && x < p.w && y < p.h && px[y * p.w + x] >= 0;
     let x0 = p.w, y0 = p.h, x1 = 0, y1 = 0;
     px.forEach((v, i) => {
       if (v < 0) return;
       const x = i % p.w, y = Math.floor(i / p.w);
+      let n = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && at(x + dx, y + dy)) n++;
+      if (n < 2) return;
       x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
     });
     if (x1 < x0) return;
     const w = x1 - x0 + 1, h = y1 - y0 + 1;
-    const k = Math.max(1, Math.floor(Math.min((c.width - 8) / w, (c.height - 8) / h)));
+    // Fill the box (a small drawing like the raptor's would look tiny at a whole-number scale); edges are rounded so the
+    // pixels stay sharp.
+    const k = Math.max(1, Math.min((c.width - 8) / w, (c.height - 8) / h));
     const ox = Math.floor((c.width - w * k) / 2), oy = Math.floor((c.height - h * k) / 2);
     const g = c.getContext('2d')!;
+    // A card can be drawn twice (seed, then the player's own copy): start clean so they never overlap.
+    g.clearRect(0, 0, c.width, c.height);
     px.forEach((v, i) => {
       if (v < 0) return;
+      const x = (i % p.w) - x0, y = Math.floor(i / p.w) - y0;
+      if (x < 0 || y < 0 || x >= w || y >= h) return;
       g.fillStyle = p.palette[v];
-      g.fillRect(ox + ((i % p.w) - x0) * k, oy + (Math.floor(i / p.w) - y0) * k, k, k);
+      const ax = Math.round(x * k), ay = Math.round(y * k);
+      g.fillRect(ox + ax, oy + ay, Math.round((x + 1) * k) - ax, Math.round((y + 1) * k) - ay);
     });
   } catch {
     /* decoration only */
