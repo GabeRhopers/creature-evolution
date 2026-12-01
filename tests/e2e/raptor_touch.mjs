@@ -18,11 +18,13 @@ const cdp = await ctx.newCDPSession(p);
 const tp=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints: type==='touchEnd'?[]:[{x,y,id:1}]});
 const st=()=>G(()=>{const g=window.game.scene.getScene('Game'); return {x:g.player.x, t:g.time.now};});
 let worst = 0;
+// Land heroes get the D-pad: the thumb starts on its center (the joystick bug showed with any drag).
+const c0 = await G(()=>{ const j=window.game.scene.getScene('Hud').joystick; return { x: j.homeX, y: j.homeY }; });
 for (const [dx,dy] of [[60,0],[60,-25],[100,-40]]) {
-  // Back to the middle of the Home Island.
-  await G(()=>{ const g=window.game.scene.getScene('Game'); g.placeOnHomeIsland(); });
-  await tp('touchStart',150,650); await p.waitForTimeout(100);
-  await tp('touchMove',150+dx,650+dy);
+  // Back to the middle of the Home Island (no fighter nearby).
+  await G(()=>{ const g=window.game.scene.getScene('Game'); g.placeOnHomeIsland(); g.landLife.critters.forEach((k)=>{ if (g.landLife.cfg.kinds[k.kind].hostile) k.mode='rest', k.mt=99; }); });
+  await tp('touchStart',c0.x,c0.y); await p.waitForTimeout(100);
+  await tp('touchMove',c0.x+dx,c0.y+dy);
   const a = await st(); await p.waitForTimeout(1200); const c = await st();
   await tp('touchEnd'); await p.waitForTimeout(300);
   const speed = (c.x - a.x) / Math.max(0.05, (c.t - a.t) / 1000);

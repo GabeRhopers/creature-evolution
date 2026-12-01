@@ -2770,7 +2770,8 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   private jumpReady = true;
   /** A fresh push mostly upward: the stick or keys point up more than sideways. */
   private jumpPressed(intent: { dirX: number; dirY: number; strength: number }): boolean {
-    const up = intent.strength > 0.3 && intent.dirY < -0.7 && -intent.dirY > Math.abs(intent.dirX);
+    // Up or up-diagonal (keys, D-pad); a stick tilted only a little up while walking does not count.
+    const up = intent.strength > 0.3 && intent.dirY < -0.65;
     if (!up) return false;
     if (!this.jumpReady) return false;
     this.jumpReady = false;

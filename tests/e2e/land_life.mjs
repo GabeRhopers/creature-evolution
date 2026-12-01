@@ -11,6 +11,8 @@ const waitFor = async (fn, ms, arg) => { for (let t = 0; t < ms; t += 100) { if 
 const shots = process.env.SHOTS;
 
 await p.goto('http://localhost:4173/'); await G(() => localStorage.clear()); await p.reload();
+// A level-up perk choice would pause the game: pick the first one at once.
+await G(() => window.addEventListener('ce:perk', () => setTimeout(() => document.querySelector('[data-perk]')?.click(), 30)));
 await waitFor(() => !!window.game?.scene.getScene('Game')?.menuMode, 60000);
 await G(() => { document.getElementById('btnCreature').click(); document.querySelector('[data-hero="raptor"]').click(); });
 await p.waitForTimeout(400); await G(() => document.getElementById('btnPlay').click());

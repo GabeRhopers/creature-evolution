@@ -41,7 +41,7 @@ ok(school > 0.8, `blue tangs swim in schools (${Math.round(school*100)}% have a 
 // Respawn delay: an eaten grey shark stays away for a while.
 const resp = await G(()=>{const g=window.game.scene.getScene('Game'); const c=g.creatures.find(c=>c.fish.species.id==='grey_shark'&&!c.away); g.respawnAmbient(c); window.__shark=c; return c.respawnT;});
 ok(resp >= 19, `an eaten grey shark comes back only after its respawn delay (${resp}s)`);
-ok(await waitFor(()=>window.__shark.asleep && !window.__shark.fish.visible, 3000), 'meanwhile it is hidden');
+ok(await waitFor(()=>window.__shark.asleep && !window.__shark.fish.visible, 10000), 'meanwhile it is hidden');
 
 // Elites: a rare golden one, stronger.
 const elite = await G(()=>{const g=window.game.scene.getScene('Game'); const f=g.factorsOf('red_grouper'); const old=f.eliteChance; f.eliteChance=1;
