@@ -22,7 +22,7 @@ import { perfMeterShown, readPerfLog, showPerfMeter } from './perfMeter';
 import { coachProfile, setCoachProfile } from './coachStore';
 import { addRun, clearPlayLog, playReport, readPlayLog, summarize, type RunEnd } from './playLog';
 import { deviceName } from './perfMeter';
-import { decodeFrame, getStageLook, heroLookSkin, heroSkins, listStudioProjects, loadStageLooks, loadStudioProject, setActiveSkin, setHeroLooks, skinStageId, validateProject, type StudioProject } from '../skins';
+import { SHIPPED_SKINS, decodeFrame, getStageLook, heroLookSkin, heroSkins, listStudioProjects, loadStageLooks, loadStudioProject, setActiveSkin, setHeroLooks, skinStageId, validateProject, type StudioProject } from '../skins';
 import { earlyHelpMods, earlyHelpStrength, perkById, type PerkDef } from '../systems/perks';
 import { installSafetyNet, lastErrorLine, readErrorLog, requestAutoContinue, takeAutoContinue } from './safety';
 
@@ -183,7 +183,7 @@ export function initMenu(game: Phaser.Game): void {
   }
   const abilityName = (a: string | undefined) => (a ? ((BALANCE.abilities as Record<string, { name?: string }>)[a]?.name ?? a) : '');
   /** Where a creature lives, for the cards. */
-  const habitat = (id: string) => (landHeroOf(id) ? { tag: 'Land & sea', cls: 'land', note: `Holds its breath ${landHeroOf(id)!.breathSeconds}s at sea` } : { tag: 'Sea', cls: 'sea', note: `Dries out after ${BALANCE.land.drySafeSeconds}s on land` });
+  const habitat = (id: string) => (landHeroOf(id)?.amphibious ? { tag: 'Land & sea', cls: 'land', note: 'Swims and walks on land, never runs out of breath' } : landHeroOf(id) ? { tag: 'Land & sea', cls: 'land', note: `Holds its breath ${landHeroOf(id)!.breathSeconds}s at sea` } : { tag: 'Sea', cls: 'sea', note: `Dries out after ${BALANCE.land.drySafeSeconds}s on land` });
   /** A creature's saved run (its active slot), as a short line. */
   function savedLine(id: string): string {
     const slot = profile.slots[id]?.active ?? 1;
@@ -279,14 +279,16 @@ export function initMenu(game: Phaser.Game): void {
       list = [];
     }
     if (token !== lookToken) return;
-    const skins = heroSkins(list, hero, heroStages(hero).map((st) => st.id));
+    const shippedSkins = SHIPPED_SKINS.filter((k) => k.hero === hero).map((k) => ({ set: k.set, name: k.name }));
+    const skins = [...shippedSkins, ...heroSkins(list, hero, heroStages(hero).map((st) => st.id)).filter((k) => !shippedSkins.some((x) => x.set === k.set))];
     const picked = opts.looks?.[hero];
     const name = HEROES.find((h) => h.id === hero)?.name ?? 'hero';
     const chip = (set: string, label: string) =>
       `<button class="look-chip" data-look="${esc(set)}" aria-pressed="${String((picked ?? '') === set)}">${esc(label)}</button>`;
     lookPick.innerHTML =
       `<span class="look-label">Look</span>` +
-      chip('', 'Original') +
+      // A hero whose first look ships as a skin calls its default the new look.
+      chip('', shippedSkins.length ? 'New look' : 'Original') +
       skins.map((sk) => chip(sk.set, sk.name)).join('') +
       `<a class="look-chip new" href="${STUDIO_URL}?newskin=${encodeURIComponent(hero)}" aria-label="Make a new skin for the ${esc(name)} in Sprite Studio">+ New skin</a>`;
     lookPick.querySelectorAll<HTMLButtonElement>('[data-look]').forEach((b) => (b.onclick = () => pickLook(hero, b.dataset.look || null)));

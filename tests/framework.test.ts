@@ -11,7 +11,7 @@ function framework(name: string): Record<string, unknown> {
 }
 const E32: string[] = JSON.parse(fs.readFileSync('public/studio/palette-endesga32.json', 'utf8')).colors;
 /** Signature colors a creature may add on top of the shared palette (at most 3 each). */
-const SIGNATURE: Record<string, string[]> = { crocodile: ['#aad678'], mosa: ['#429698', '#58c2c2', '#fefeb4'], fang: ['#444854', '#666a73', '#848a91'], elder_croc: ['#b5e86c', '#c9e092', '#b6636b'], spino: ['#935939', '#6a3d22', '#b58265'], raptor: ['#933d3d', '#5b2328', '#357167'] };
+const SIGNATURE: Record<string, string[]> = { crocodile: ['#aad678'], mosa: ['#429698', '#58c2c2', '#fefeb4'], fang: ['#444854', '#666a73', '#848a91'], elder_croc: ['#668c78', '#516e5c', '#436658'], elder_croc_classic: ['#b5e86c', '#c9e092', '#b6636b'], spino: ['#935939', '#6a3d22', '#b58265'], raptor: ['#933d3d', '#5b2328', '#357167'] };
 const seeds = fs.readdirSync('public/studio/seeds').map((f) => ({ id: f.replace('.json', ''), p: JSON.parse(fs.readFileSync('public/studio/seeds/' + f, 'utf8')) as StudioProject }));
 
 describe('sprite framework', () => {
@@ -50,7 +50,8 @@ describe('sprite framework', () => {
           });
       });
       it('uses only the shared palette (plus at most 3 signature colors)', () => {
-        const extra = (SIGNATURE[p.framework!] ?? []).slice(0, 3);
+        // Shipped skins (the Elder Croc's first look, Dec 1) keep their own signature colors.
+        const extra = (SIGNATURE[id.startsWith('sk-elderclassic') ? 'elder_croc_classic' : p.framework!] ?? []).slice(0, 3);
         const used = new Set<number>();
         for (const pose of p.poses) for (const f of pose.frames) for (const v of decodeFrame(f, p.w * p.h)) if (v >= 0) used.add(v);
         for (const i of used) expect(E32.includes(p.palette[i]) || extra.includes(p.palette[i]), `color ${p.palette[i]}`).toBe(true);

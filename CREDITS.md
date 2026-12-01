@@ -33,3 +33,6 @@ read the license file inside its download and add a row here.
 
 ## Land critters
 - Chicken, lizard, beach crab, penguin and the air bubble: original pixel art drawn in code for this game (`src/systems/landCritterArt.ts`, Nov 30).
+
+## Elder Croc (new look, Dec 1)
+- Swim and walk sheets supplied by Rhopers (`tools/elder/elder_swim_sheet.jpg`, `elder_walk_sheet.jpg`), converted to pixel art for the game.

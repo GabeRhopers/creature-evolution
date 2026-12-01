@@ -15,7 +15,7 @@ SEEDS = os.path.join(HERE, '../../public/studio/seeds')
 ALPH = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 STAMP = '2026-11-21T12:00:00.000Z'
 VERSION = 5          # newer than every earlier hatchling, so untouched old starters are replaced
-VERSIONS = {'fang': 6}   # redrawn later (Elder Shark's new swim, Nov 26)
+VERSIONS = {'fang': 6, 'elder_croc': 6}   # redrawn later (Elder Shark's new swim Nov 26; Elder Croc's new look Dec 1)
 OUTLINE = '#181425'
 # Shell colors: white, or beige for heroes with a white belly (so the egg stands out from the body).
 SHELLS = {'white': ('#ffffff', '#c0cbdc'), 'beige': ('#ead4aa', '#c28569')}
