@@ -2954,6 +2954,41 @@
         "styles": [
           "iceberg"
         ]
+      },
+      "boar": {
+        "name": "Wild Boar",
+        "xpShare": 0.6,
+        "speed": 40,
+        "fleeSpeed": 0,
+        "radius": 20,
+        "styles": [
+          "sand",
+          "mangrove"
+        ],
+        "hostile": true,
+        "hp": 3,
+        "damage": 0.12,
+        "aggroRadius": 280,
+        "chargeSpeed": 210,
+        "windup": 0.6,
+        "minSpanBlocks": 8
+      },
+      "monitor": {
+        "name": "Monitor Lizard",
+        "xpShare": 0.7,
+        "speed": 35,
+        "fleeSpeed": 0,
+        "radius": 20,
+        "styles": [
+          "volcano"
+        ],
+        "hostile": true,
+        "hp": 4,
+        "damage": 0.15,
+        "aggroRadius": 240,
+        "chargeSpeed": 180,
+        "windup": 0.5,
+        "minSpanBlocks": 6
       }
     },
     "blocksPerCritter": 4,
@@ -2967,6 +3002,13 @@
       "depthMax": 0.8,
       "radius": 80,
       "refillPerSecond": 12
+    },
+    "pounce": {
+      "_comment": "A land hero's Lunge on land is a pounce: a leap forward that bites what it lands on (hits a boar for `damage` bites).",
+      "speedX": 520,
+      "speedY": 420,
+      "seconds": 0.7,
+      "damage": 2
     }
   }
 }
