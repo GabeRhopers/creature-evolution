@@ -48,7 +48,7 @@ jobs:
           - shard: controls
             suites: gamepad pad_map studio_game studio_restore daynight music gates touch_layout
           - shard: world
-            suites: region_twists boss offline perf coach playlog
+            suites: region_twists boss offline perf coach playlog nest
           - shard: sea and map
             suites: terrain world land islands structures map map_edit
     steps:

@@ -290,3 +290,44 @@ export function makeTileIsland(scene: Phaser.Scene, key: string, isl: TileIsland
   add(scene, key, c);
   return { key, x: isl.left, y: isl.top - decoTop * P };
 }
+
+/**
+ * The Nest (Nov 30): a big woven nest of twigs and grass on the Home Island, with a dark opening in front and a few eggs
+ * peeking over the rim. w x h art px, origin at the bottom middle (it sits on the island's top).
+ */
+export function makeNest(scene: Phaser.Scene, key: string, w = 56, h = 30): void {
+  if (scene.textures.exists(key)) return;
+  const [c, g] = canvas(w, h);
+  const r = rng(77);
+  const cx = w / 2;
+  // The bowl: a wide half-ellipse with a lumpy rim.
+  for (let y = 6; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const u = (x - cx) / (w / 2), v = (y - 6) / (h - 6);
+      const inside = u * u + (1 - v) * (1 - v) * 0.9 <= 1 && v >= 0;
+      if (!inside) continue;
+      const edge = u * u + (1 - v) * (1 - v) * 0.9 > 0.86 || y === h - 1;
+      // Woven twigs: diagonal stripes in two browns, light straws mixed in.
+      const weave = ((x + y * 2) >> 1) % 3;
+      let col = edge ? C.bark : weave === 0 ? C.brown : weave === 1 ? C.clay : C.sandDark;
+      if (hash01(x * 7, y * 13) < 0.07) col = C.bone;
+      px(g, x, y, col);
+    }
+  // The opening: a dark rounded door at the front.
+  const dw = 9, dh = 10;
+  for (let y = h - dh; y < h; y++)
+    for (let x = Math.round(cx - dw); x <= Math.round(cx + dw); x++) {
+      const u = (x - cx) / dw, v = (h - y) / dh;
+      if (u * u + (1 - v) * (1 - v) * 0 <= 1 && v <= Math.sqrt(Math.max(0, 1 - u * u)) * 1.05) px(g, x, y, u * u > 0.7 ? C.bark : C.ink);
+    }
+  // Eggs over the rim, and a few loose twigs sticking out.
+  for (const [ex, col] of [[cx - 10, C.white], [cx - 3, C.bone], [cx + 6, C.white]] as const) {
+    for (let y = 0; y < 8; y++)
+      for (let x = -3; x <= 3; x++) if ((x * x) / 9 + ((y - 4) * (y - 4)) / 16 <= 1) px(g, Math.round(ex + x), y + 2, x === -3 || y === 0 ? C.mist : col);
+  }
+  for (let k = 0; k < 10; k++) {
+    const x0 = Math.floor(r() * w), y0 = 6 + Math.floor(r() * 6), dir = r() < 0.5 ? -1 : 1;
+    for (let t = 0; t < 4; t++) if (x0 + dir * t >= 0 && x0 + dir * t < w) px(g, x0 + dir * t, y0 - Math.floor(t / 2), C.brown);
+  }
+  add(scene, key, c);
+}

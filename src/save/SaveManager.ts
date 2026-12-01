@@ -23,6 +23,7 @@
 // unit-tested.
 
 import { sanitizePadMap, type PadMap } from '../input/gamepad';
+import { sanitizeAchievements } from '../systems/achievements';
 
 export const SAVE_VERSION = 1;
 /** When the 7-region, 114000 px sea went live (Nov 23 2026, 18:40 UTC). */
@@ -64,6 +65,8 @@ export interface Profile {
   lifetime: { runs: number; deaths: Record<DeathCause, number> };
   /** Save slots per hero (species id): which one the game uses, and the name of each (renameable). */
   slots: Record<string, HeroSlots>;
+  /** Achievements earned (id -> time earned, ms), shown in the Nest. */
+  achievements?: Record<string, number>;
 }
 export interface HeroSlots {
   active: number;
@@ -261,6 +264,7 @@ export function sanitizeProfile(raw: unknown): Profile {
       deaths: { swallowed: int(d.swallowed, 0, 1e7, 0), bitten: int(d.bitten, 0, 1e7, 0), starved: int(d.starved, 0, 1e7, 0), dried: int(d.dried, 0, 1e7, 0), drowned: int(d.drowned, 0, 1e7, 0) },
     },
     slots,
+    ...(r.achievements && typeof r.achievements === 'object' ? { achievements: sanitizeAchievements(r.achievements) } : {}),
   };
 }
 

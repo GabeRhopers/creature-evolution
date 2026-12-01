@@ -29,8 +29,8 @@ const inside = await G(() => {
 ok(inside.fish === 0, 'no fish spawned inside rock or sand: ' + inside.fish);
 ok(inside.food === 0, 'no food spawned inside rock or sand: ' + inside.food);
 
-// Drop the player inside an island's sandbank: it is pushed down into the water.
-await G(() => { const g = window.game.scene.getScene('Game'); const isl = g.terrain.islands.list[0]; const mid = isl.left + isl.width / 2; g.player.setPosition(mid, g.terrain.ceilAt(mid) - 15); });
+// Drop the player inside an island's sandbank: it is pushed down into the water. (Not the Home Island: the Nest sits on it.)
+await G(() => { const g = window.game.scene.getScene('Game'); const isl = g.terrain.islands.list[1]; const mid = isl.left + isl.width / 2; g.player.setPosition(mid, g.terrain.ceilAt(mid) - 15); });
 await waitFor(() => { const g = window.game.scene.getScene('Game'); return !g.terrain.isSolid(g.player.x, g.player.y, 0); }, undefined, 5000);
 ok(await G(() => { const g = window.game.scene.getScene('Game'); return g.player.y > g.terrain.ceilAt(g.player.x); }), 'pushed out of the island blocks');
 

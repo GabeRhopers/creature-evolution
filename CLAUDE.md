@@ -282,6 +282,23 @@ Giant Octopus at 21, when their regions open. E2E: `tests/e2e/gates.mjs`; unit: 
 - `updateDrying`: safe for `drySafeSeconds`, then `dryDamagePerSecond` of max HP. Death cause 'dried'. The HUD shows the countdown and a warning.
 - E2E: `tests/e2e/land.mjs`.
 
+## The Nest and achievements (Nov 30; `GameScene` "the Nest", `src/systems/achievements.ts` pure, `menu.ts` "achievements and the Nest")
+- **The Nest** (`balance.json` "nest", art `terrainArt.makeNest`: a woven bowl with a dark door and eggs on the rim) stands on the
+  Home Island at `offset` from its middle (`GameScene.nest`). Touching it (within `enterRadius` + the hero's size; land or air,
+  any hero) calls `enterNest`: full health, stamina and breath, a checkpoint, the achievement check, then `ce:nest` with
+  `nestReport()`. The menu pauses the game and opens **Your Nest** (`#panel`, tabs `data-nesttab`): Rest (safe, healed, saved),
+  Stats (this run: level, time, plankton, fish, defeated, crabs, bosses, regions; all runs: runs, bests, deaths by kind),
+  Achievements (earned first, `.ach.got`), Creatures (`data-switch`: this run is saved, `goHome`, then `showHome` picks that
+  creature and continues its game or starts one; `switchTo`). **Leave the nest** (`#nLeave`) resumes (`leaveNest`); it asks again
+  only after `askAgainRadius` away (`nestDeclined`). Within `safeRadius` (`inNestZone`) fish can't see the hero (`isHidden`) and
+  `attackPlayer`/`hurtPlayerBy` do nothing. Never in boss caves, bots or test swims.
+- **Achievements** (20, `ACHIEVEMENTS`: first fish, plankton, fish, kills, levels 5/10/20/30/50, crab, Electric Eel, Reef, Deep,
+  Swamp, all 7 regions, stand on land, rest in the Nest, a night, 10 minutes, a land creature). `GameScene.updateFacts` keeps the
+  run's facts (regions visited, deepest band, landed, nested, a night seen through to dawn) and once a second sends the ids the
+  run newly fits (`earned`) in `ce:achievements`; the menu keeps them per player (`profile.achievements`: id -> time,
+  `sanitizeAchievements`) and shows each new one in its own toast at the top (`#achToast`, "Achievement: <name>", queued 3.2 s apart; the HUD banners stay for regions, tides and bosses).
+- E2E: `nest.mjs`; unit: `tests/achievements.test.ts`.
+
 ## Enemy settings (`src/data/adminSettings.ts`, Options > Enemy settings)
 Per enemy (species with a population), in sections When / Where / How many / Variety / Strength and behavior:
 the spawn factors (below), region weights, depth, appears from level, how many, aggression, vision, top speed, health,

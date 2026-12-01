@@ -15,6 +15,7 @@ import { ENEMY_FIELDS, ENEMY_GROUPS, enemiesChanged, enemyIds, resetEnemies, sav
 import { DEFAULT_PAD_MAP, buttonName, PAD, PAD_ACTIONS, PAD_ACTION_NAMES, assignButton, buttonsLabel, pads, type PadAction } from '../input/gamepad';
 import { backupFileName, backupKey, buildBackup, parseBackup } from '../save/backup';
 import { currentMap, ORIGINAL, readMaps, setPlayMap } from '../map/edits';
+import { ACHIEVEMENTS } from '../systems/achievements';
 import { applyUpdate } from '../offline';
 import { perfMeterShown, readPerfLog, showPerfMeter } from './perfMeter';
 import { coachProfile, setCoachProfile } from './coachStore';
@@ -338,6 +339,13 @@ export function initMenu(game: Phaser.Game): void {
     renderBest();
     renderContinue();
     renderCreatureNow();
+    // Switching creature from the Nest: the run was saved on the way home; now play the other one.
+    if (switchTo) {
+      const id = switchTo;
+      switchTo = null;
+      pickHero(id);
+      void startRun(checkpoint ? checkpoint.data : null);
+    }
   }
   async function startRun(resume: Checkpoint | null, test = false): Promise<void> {
     closePanel();
@@ -1371,6 +1379,111 @@ export function initMenu(game: Phaser.Game): void {
   });
 
   // A boss cave: ask before going in, and before leaving (the game waits paused).
+  // ---------------------------------------------------------------- achievements and the Nest (Nov 30)
+  // GameScene sends the achievements a run newly fits (`ce:achievements`); the player's profile keeps the ones earned.
+  const achQueue: string[] = [];
+  let achShowing = false;
+  function showNextAchievement(): void {
+    const id = achQueue.shift();
+    if (!id) return void (achShowing = false);
+    achShowing = true;
+    const a = ACHIEVEMENTS.find((x) => x.id === id);
+    // Its own small toast at the top (the HUD's banners stay for regions, tides and bosses).
+    const t = $('achToast');
+    if (a) {
+      t.innerHTML = `<span class="ach-ic" style="background:var(--sun);color:#181425">${esc(a.icon)}</span><span><b>Achievement: ${esc(a.name)}</b><br>${esc(a.desc)}</span>`;
+      t.classList.add('show');
+    }
+    window.setTimeout(() => t.classList.remove('show'), 2700);
+    window.setTimeout(showNextAchievement, 3200);
+  }
+  window.addEventListener('ce:achievements', (e) => {
+    const { ids } = (e as CustomEvent<{ ids: string[] }>).detail;
+    const have = (profile.achievements ??= {});
+    const fresh = ids.filter((id) => !have[id] && ACHIEVEMENTS.some((a) => a.id === id));
+    if (!fresh.length) return;
+    for (const id of fresh) have[id] = Date.now();
+    saveProfile();
+    achQueue.push(...fresh);
+    if (!achShowing) showNextAchievement();
+  });
+
+  type NestReport = { level: number; runTime: number; stats: { plankton: number; fish: number; kills: number; maxLevel: number }; crabLevel: number; bosses: number; regions: number; hero: string };
+  /** Switching creature from the Nest: picked up again by showHome after the run is saved. */
+  let switchTo: string | null = null;
+  window.addEventListener('ce:nest', (e) => {
+    const r = (e as CustomEvent<NestReport>).detail;
+    const g = scene();
+    if (!g) return;
+    if (!playing() || paused) return void g.leaveNest();
+    choosingPerk = true; // the Nest's own buttons answer (Escape and B don't skip it)
+    paused = true;
+    game.scene.pause('Game');
+    const leave = () => {
+      choosingPerk = false;
+      paused = false;
+      wrap.classList.remove('open');
+      game.scene.resume('Game');
+      scene()?.leaveNest();
+    };
+    const heroName = (id: string) => HEROES.find((h) => h.id === id)?.name ?? id;
+    const tabs = ['Rest', 'Stats', 'Achievements', 'Creatures'] as const;
+    let tab: (typeof tabs)[number] = 'Rest';
+    const pageHtml = (): string => {
+      if (tab === 'Rest')
+        return `<p>You are safe in your nest. You are healed, and your game is saved.</p>
+          <p style="color:var(--muted);font-size:13px">Fish can't see or hurt you near the nest. Come back any time to rest.</p>`;
+      if (tab === 'Stats') {
+        const lt = profile.lifetime;
+        const d = lt.deaths;
+        return `<h4 class="nest-h">This run</h4>
+          <div class="nest-stats"><span>Level</span><b>${r.level}</b><span>Time</span><b>${clock(r.runTime)}</b><span>Plankton eaten</span><b>${r.stats.plankton}</b><span>Fish swallowed</span><b>${r.stats.fish}</b><span>Creatures defeated</span><b>${r.stats.kills}</b><span>Crabs beaten</span><b>${Math.floor(r.crabLevel / 10)}</b><span>Bosses beaten</span><b>${r.bosses}</b><span>Regions visited</span><b>${r.regions} of 7</b></div>
+          <h4 class="nest-h">All your runs</h4>
+          <div class="nest-stats"><span>Runs</span><b>${lt.runs}</b><span>Best level</span><b>${profile.best.level}</b><span>Most defeated</span><b>${profile.best.kills}</b><span>Most fish</span><b>${profile.best.fish}</b><span>Swallowed or bitten</span><b>${d.swallowed + d.bitten}</b><span>Starved</span><b>${d.starved}</b><span>Dried out or out of breath</span><b>${d.dried + (d.drowned ?? 0)}</b></div>`;
+      }
+      if (tab === 'Achievements') {
+        const have = profile.achievements ?? {};
+        const n = ACHIEVEMENTS.filter((a) => have[a.id]).length;
+        // Earned ones first, newest first; then the rest in their order.
+        const list = [...ACHIEVEMENTS].sort((a, b) => (have[b.id] ?? 0) - (have[a.id] ?? 0));
+        return `<p>${n} of ${ACHIEVEMENTS.length} earned</p><div class="ach-grid">${list.map(
+          (a) => `<div class="ach ${have[a.id] ? 'got' : ''}"><span class="ach-ic">${esc(a.icon)}</span><span><b>${esc(a.name)}</b><br><span class="ach-d">${esc(a.desc)}</span></span></div>`,
+        ).join('')}</div>`;
+      }
+      // Creatures: switch to another one (this run is saved first).
+      const others = HEROES.filter((h) => h.id !== r.hero);
+      return `<p>Your ${esc(heroName(r.hero))} game is saved. Pick another creature to play its own game (or start one).</p>
+        <div class="nest-heroes">${others
+          .map((h) => {
+            const slot = profile.slots[h.id]?.active ?? 1;
+            const c = saves.loadCheckpoint(slot, h.id).data;
+            return `<button class="btn" data-switch="${h.id}">${esc(h.name)}<br><span style="font-size:12px;color:var(--muted)">${c ? `Continue, level ${c.level}` : 'Start a new game'}</span></button>`;
+          })
+          .join('')}</div>`;
+    };
+    const render = () => {
+      panel.innerHTML = `<h3>Your Nest</h3>
+        <div class="row nest-tabs" role="tablist">${tabs.map((t) => `<button class="btn" data-nesttab="${t}" aria-pressed="${t === tab}">${t}</button>`).join('')}</div>
+        <div class="nest-page">${pageHtml()}</div>
+        <div class="row"><button class="btn btn-play" id="nLeave">Leave the nest</button></div>`;
+      panel.querySelectorAll<HTMLButtonElement>('[data-nesttab]').forEach((b) => (b.onclick = () => ((tab = b.dataset.nesttab as typeof tab), render(), panel.querySelector<HTMLElement>(`[data-nesttab="${tab}"]`)?.focus())));
+      panel.querySelectorAll<HTMLButtonElement>('[data-switch]').forEach(
+        (b) =>
+          (b.onclick = () => {
+            switchTo = b.dataset.switch!;
+            choosingPerk = false;
+            paused = false;
+            wrap.classList.remove('open');
+            game.scene.resume('Game');
+            scene()?.leaveNest();
+            scene()?.goHome();
+          }),
+      );
+      $('nLeave').onclick = leave;
+    };
+    openPanel('', render);
+  });
+
   window.addEventListener('ce:cave', (e) => {
     const d = (e as CustomEvent<{ id: string; cave: string; boss: string; beaten: boolean; mode: 'enter' | 'leave' }>).detail;
     const g = scene();
