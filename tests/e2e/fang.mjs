@@ -48,7 +48,7 @@ await shot('fang_hatch',3);
 // The hurt pose from the sheet shows when Fang is hit.
 // Keep it "just hurt" while waiting: a slow machine can step past the short hurt window between two checks.
 await G(()=>{const pl=window.game.scene.getScene('Game').player; pl.sinceHurt=0;});
-ok(await waitFor(()=>{const pl=window.game.scene.getScene('Game').player; const shown=pl.frame.name===pl.skinFrames?.damage; pl.sinceHurt=0; pl.jaw=null; pl.biteAnim=0; return shown;}, 3000), 'Fang shows its hurt pose when hit');
+ok(await waitFor(()=>{const pl=window.game.scene.getScene("Game").player; pl.sinceHurt=0; pl.jaw=null; pl.biteAnim=0; pl.animate(0.001); return pl.frame.name===pl.skinFrames?.damage;}, 3000), 'Fang shows its hurt pose when hit');
 
 await grow(11); s=await S();
 ok(s.stage==='juvenile' && s.tex==='stage_fang_juvenile' && s.ability==='CRUSH', 'juvenile Fang with CRUSH: '+JSON.stringify(s));
