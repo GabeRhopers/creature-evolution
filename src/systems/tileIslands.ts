@@ -11,8 +11,8 @@
 
 export const TILE = 32;
 
-export type IslandStyle = 'sand' | 'mangrove' | 'iceberg' | 'volcano' | 'cave';
-export const ISLAND_STYLES: IslandStyle[] = ['sand', 'mangrove', 'iceberg', 'volcano', 'cave'];
+export type IslandStyle = 'sand' | 'mangrove' | 'iceberg' | 'volcano' | 'cave' | 'mountain';
+export const ISLAND_STYLES: IslandStyle[] = ['sand', 'mangrove', 'iceberg', 'volcano', 'cave', 'mountain'];
 
 /** One island in balance.json: its center x, which template and which look. */
 export interface IslandDef {
@@ -42,6 +42,11 @@ export interface TileIsland {
   above: number;
   /** solid[r][c]. */
   solid: boolean[][];
+  /** Semi-solid ledges ('=' in the template): stood on from above, open from below and the sides. */
+  semi: boolean[][];
+  /** Things to find ('*') and the summit flag ('^'), as (col, row) cells. */
+  gems: Array<{ c: number; r: number }>;
+  summit: { c: number; r: number } | null;
   /** World width (cols * TILE). */
   width: number;
 }
@@ -53,6 +58,13 @@ export function buildIsland(def: IslandDef, index: number, shapes: Record<string
   const sh = shapes[def.shape] ?? { rows: ['###', '###', '###'], water: 1 };
   const cols = Math.max(...sh.rows.map((r) => r.length));
   const solid = sh.rows.map((r) => Array.from({ length: cols }, (_, c) => r[c] === '#'));
+  const semi = sh.rows.map((r) => Array.from({ length: cols }, (_, c) => r[c] === '='));
+  const gems: Array<{ c: number; r: number }> = [];
+  let summit: { c: number; r: number } | null = null;
+  sh.rows.forEach((row, r) => [...row].forEach((ch, c) => {
+    if (ch === '*') gems.push({ c, r });
+    if (ch === '^') summit = { c, r };
+  }));
   const width = cols * TILE;
   // Snap to the block grid so blocks line up with the art pixels.
   const left = Math.round((def.x - width / 2) / TILE) * TILE;
@@ -67,6 +79,9 @@ export function buildIsland(def: IslandDef, index: number, shapes: Record<string
     rows: sh.rows.length,
     above: sh.water,
     solid,
+    semi,
+    gems,
+    summit,
     width,
   };
 }
@@ -99,6 +114,27 @@ export class TileIslands {
     return null;
   }
 
+  /** True if the world point is on a semi-solid ledge block. */
+  semiAt(x: number, y: number): boolean {
+    for (const isl of this.list) {
+      const dx = wrap(x - isl.left, this.worldW);
+      if (dx >= isl.width) continue;
+      const r = Math.floor((y - isl.top) / TILE);
+      if (r >= 0 && r < isl.rows && isl.semi[r][Math.floor(dx / TILE)]) return true;
+    }
+    return false;
+  }
+
+  /** True if a semi-solid ledge's top lies in the box's bottom strip [x0, x1) at row top `y` (feet height). */
+  private semiTopHits(x0: number, x1: number, y: number): boolean {
+    if (y % TILE !== 0) return false;
+    for (let x = Math.floor(x0 / TILE) * TILE; x < x1; x += TILE) {
+      const cx = Math.max(x0, Math.min(x1 - 0.01, x + TILE / 2));
+      if (this.semiAt(cx, y + TILE / 2)) return true;
+    }
+    return false;
+  }
+
   /** True if the world point is inside a block. */
   solidAt(x: number, y: number): boolean {
     return this.cell(x, y) !== null;
@@ -112,11 +148,20 @@ export class TileIslands {
 
   /** Top of the highest block in the column at x (where you stand on it), or null. */
   topAt(x: number): number | null {
-    const isl = this.islandAt(x);
-    if (!isl) return null;
-    const c = Math.floor(wrap(x - isl.left, this.worldW) / TILE);
-    for (let r = 0; r < isl.rows; r++) if (isl.solid[r][c]) return isl.top + r * TILE;
-    return null;
+    // Islands can overlap (the Trench roof slabs, the mountain on them): the highest top wins.
+    let best: number | null = null;
+    for (const isl of this.list) {
+      const dx = wrap(x - isl.left, this.worldW);
+      if (dx >= isl.width) continue;
+      const c = Math.floor(dx / TILE);
+      for (let r = 0; r < isl.rows; r++)
+        if (isl.solid[r][c]) {
+          const t = isl.top + r * TILE;
+          if (best === null || t < best) best = t;
+          break;
+        }
+    }
+    return best;
   }
 
   /** Bottom of the lowest block in the column at x (the island's underside there), or -Infinity. */
@@ -218,7 +263,7 @@ export class TileIslands {
    * Sideways first, then up/down, in steps of at most a quarter block. Walls stop sideways moves completely (no climbing,
    * no step-up); falling onto a block top lands; jumping into a block's underside stops the rise.
    */
-  moveBox(x: number, feet: number, half: number, height: number, vx: number, vy: number, dt: number): { x: number; feet: number; vx: number; vy: number; landed: boolean; bumped: boolean } {
+  moveBox(x: number, feet: number, half: number, height: number, vx: number, vy: number, dt: number, drop = false): { x: number; feet: number; vx: number; vy: number; landed: boolean; bumped: boolean } {
     const steps = Math.max(1, Math.min(24, Math.ceil((Math.max(Math.abs(vx), Math.abs(vy)) * dt) / (TILE / 4))));
     const h = dt / steps;
     let landed = false, bumped = false;
@@ -239,7 +284,8 @@ export class TileIslands {
         if (vy > 0) {
           // Feet crossing a block top: land on it.
           const row = Math.floor(ny / TILE) * TILE;
-          if (row >= feet - 0.01 && this.boxHits(x - half, row, x + half, row + 1)) {
+          // Semi-solid ledges only catch feet coming down onto them (and not while dropping through).
+          if (row >= feet - 0.01 && (this.boxHits(x - half, row, x + half, row + 1) || (!drop && this.semiTopHits(x - half, x + half, row)))) {
             feet = row;
             vy = 0;
             landed = true;
@@ -260,7 +306,13 @@ export class TileIslands {
   }
 
   /** True when the box stands on a block (something solid just under its feet). */
-  standing(x: number, feet: number, half: number): boolean {
-    return this.boxHits(x - half, feet + 0.5, x + half, feet + 2);
+  standing(x: number, feet: number, half: number, drop = false): boolean {
+    return this.boxHits(x - half, feet + 0.5, x + half, feet + 2) || (!drop && this.onSemi(x, feet, half));
+  }
+
+  /** True when the feet rest on a semi-solid ledge. */
+  onSemi(x: number, feet: number, half: number): boolean {
+    const row = Math.round(feet / TILE) * TILE;
+    return Math.abs(row - feet) < 1 && this.semiTopHits(x - half, x + half, row);
   }
 }

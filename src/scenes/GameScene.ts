@@ -316,7 +316,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     // The top is the sky (the player can leap out of the water); fish stay below the surface on their own.
     // Down to the boss arenas below the world (each is a closed cave of its own; the seabed stops everyone else).
     const A = BALANCE.bosses.arena as ArenaConfig;
-    this.physics.world.setBounds(-W, 0, W * 3, H + A.gapBelowWorld + A.height + 40);
+    this.physics.world.setBounds(-W, -BALANCE.world.skyAbove, W * 3, H + BALANCE.world.skyAbove + A.gapBelowWorld + A.height + 40);
     this.swimArea = new Phaser.Geom.Rectangle(-W, swimTop + 30, W * 3, this.seabedTop - swimTop - 40);
     this.terrain = new Terrain(BALANCE.terrain as unknown as TerrainConfig, W, swimTop, this.seabedTop);
     this.regions = new Regions(BALANCE.regions as unknown as RegionsConfig, W);
@@ -483,6 +483,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       this.updateDrying(dt);
       this.updateAbility(dt);
       this.updateAreas(dt);
+      this.fitSky();
     }
     this.updateBubbles(dt);
 
@@ -1297,6 +1298,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     const O = BALANCE.world.loopOverlap;
     const cam = this.cameras.main;
     cam.setBounds(-O, 0, BALANCE.world.width + O * 2, BALANCE.world.height);
+    this.camTop = 0;
     const e = this.entranceSpot(d);
     this.player.arcadeBody.reset(e.x, e.y - 40);
     this.player.arcadeBody.setVelocity(0, 0);
@@ -1439,6 +1441,24 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     if (killed) this.playerDied(null, 'bitten');
   }
 
+  private camTop = 0;
+  /** Seconds left of dropping through a semi-solid ledge (down on it). */
+  private dropT = 0;
+  /**
+   * The camera's top edge stays at the top of the world (y 0) unless the hero climbs higher (the Trench Mountain reaches into
+   * the extra sky, `world.skyAbove`): then it follows smoothly, so sea play looks just as before.
+   */
+  private fitSky(): void {
+    if (this.arena) return;
+    const cam = this.cameras.main;
+    const viewH = cam.height / cam.zoom;
+    const top = Phaser.Math.Clamp(Math.floor(this.player.y - viewH * 0.6), -BALANCE.world.skyAbove, 0);
+    if (Math.abs(top - this.camTop) < 1) return;
+    this.camTop = top;
+    const O = BALANCE.world.loopOverlap;
+    cam.setBounds(-O, top, BALANCE.world.width + O * 2, BALANCE.world.height - top);
+  }
+
   /** Seconds left of a land hero's pounce (its Lunge on land): it bites whatever it lands on. */
   private pounceT = 0;
 
@@ -1457,6 +1477,16 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       popup: (t, x, y, color) => this.hud.popup(t, x, y, false, color),
       onLand: () => !this.menuMode && !this.dead && this.landState !== 'water',
       hurt: (share, fromX, name) => this.landHit(share, fromX, name),
+      found: (share, x, y, text, big) => {
+        const p = this.player;
+        this.grantXp(Math.max(1, Math.round(p.xpNeeded * share)));
+        this.hud.popup(text, x, y - 20, big, '#fee761');
+        this.burst(x, y, big ? 30 : 12);
+        if (big) {
+          this.sfx.levelUp();
+          this.hud.bigBanner('SUMMIT!', 'You climbed the Trench Mountain. Look how far the sea goes!');
+        } else this.sfx.nibble();
+      },
       eat: (share, x, y, name) => {
         const p = this.player;
         const xp = Math.max(1, Math.round(p.xpNeeded * share));
@@ -1548,7 +1578,8 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     }
     this.blindT = Math.max(0, this.blindT - dt);
     const cave = this.arena && !this.dead ? BALANCE.bosses.caveDark : 0;
-    const want = this.dead ? 0 : Math.max(this.twist.dark, cave);
+    // The Trench's darkness is under its cave roof, not up on the mountain above it.
+    const want = this.dead ? 0 : Math.max(this.player.y < BALANCE.world.surfaceY ? 0 : this.twist.dark, cave);
     this.regionDark += (want - this.regionDark) * Math.min(1, dt * 1.5);
   }
 
@@ -2485,7 +2516,8 @@ export class GameScene extends Phaser.Scene implements AIWorld {
 
     // Sky strip above the surface.
     const O = BALANCE.world.loopOverlap;
-    this.skyRect = this.add.rectangle(-O, 0, W + O * 2, surfaceY, 0xc0cbdc).setOrigin(0, 0).setDepth(-100);
+    // The sky reaches `skyAbove` above the top of the world, for the Trench Mountain.
+    this.skyRect = this.add.rectangle(-O, -BALANCE.world.skyAbove, W + O * 2, surfaceY + BALANCE.world.skyAbove, 0xc0cbdc).setOrigin(0, 0).setDepth(-100);
     this.drawSkyLights(W, surfaceY);
 
     // Water: flat pixel bands (Shallows, Reef, Deep) with dithered edges, in each region's colors.
@@ -2651,7 +2683,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     for (let i = 0; i < W / 140; i++) {
       this.stars.push(
         this.add
-          .image(Phaser.Math.Between(0, W), Phaser.Math.Between(6, surfaceY - 14), 'w_star')
+          .image(Phaser.Math.Between(0, W), Phaser.Math.Between(6 - BALANCE.world.skyAbove, surfaceY - 14), 'w_star')
           .setScale(Math.random() < 0.3 ? P : P / 2)
           .setDepth(-99.6)
           .setAlpha(0),
@@ -2825,7 +2857,8 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       if (lhA) vx = Phaser.Math.Clamp(vx, -capX, capX);
       body.setVelocity(vx, body.velocity.y + (lhA ? lhA.gravity : L.gravity) * dt);
       p.heading = Math.atan2(body.velocity.y, body.velocity.x || 0.001);
-      const m = land.moveBox(p.x, p.y + foot, half, height, body.velocity.x, body.velocity.y, dt);
+      this.dropT -= dt;
+      const m = land.moveBox(p.x, p.y + foot, half, height, body.velocity.x, body.velocity.y, dt, this.dropT > 0);
       body.reset(m.x, m.feet - foot);
       body.setVelocity(m.vx, m.vy);
       const grab = m.landed ? null : this.ledgeGrab(m.x, m.feet, half, intent, m.bumped);
@@ -2857,7 +2890,12 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       const m = land.moveBox(p.x, p.y + foot, half, height, speed, 0, dt);
       body.reset(m.x, m.feet - foot);
       body.setVelocity(0, 0);
-      if (!land.standing(m.x, m.feet, half)) {
+      if (intent.dirY > 0.7 && intent.strength > 0.3 && land.onSemi(m.x, m.feet, half)) {
+        // Down on a semi-solid ledge: drop through it.
+        this.dropT = 0.3;
+        this.landState = 'air';
+        body.setVelocity(speed * 0.5, 60);
+      } else if (!land.standing(m.x, m.feet, half)) {
         this.landState = 'air';
         body.setVelocity(speed, 40);
       } else if (lh && this.jumpPressed(intent)) {

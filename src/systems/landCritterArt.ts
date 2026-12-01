@@ -9,6 +9,28 @@ const PAL: Record<string, string> = {
 const OUTLINE = '#181425';
 
 const CRITTERS: Record<string, string[][]> = {
+  goat: [
+    [
+      '.........gg.',
+      '..........gW',
+      '.WWWWWWWWWWK',
+      'WWWWWWWWWWW.',
+      'WWWWWWWWWW..',
+      '.WgWWWWgW...',
+      '.g.g..g.g...',
+      '.K.K..K.K...',
+    ],
+    [
+      '.........gg.',
+      '..........gW',
+      '.WWWWWWWWWWK',
+      'WWWWWWWWWWW.',
+      'WWWWWWWWWW..',
+      '.WgWWWWgW...',
+      '..g.gg.g....',
+      '..K.KK.K....',
+    ],
+  ],
   boar: [
     [
       '..TTTTTTTT......',
@@ -170,4 +192,7 @@ export function makeLandLifeArt(scene: Phaser.Scene): void {
     rows.push(row);
   }
   paint(scene, 'air_bubble', rows);
+  // A gem to find (8x8) and the summit flag (10x14).
+  paint(scene, 'mt_gem', ['...LL...', '..LWLL..', '.LWLLLL.', 'LLLLLLNL', '.LLLLNL.', '..LLNL..', '...LL...']);
+  paint(scene, 'mt_flag', ['TRRRRRR...', 'TRRRRRRRR.', 'TRRYRRRRRR', 'TRRRRRRRR.', 'TRRRRRR...', 'T.........', 'T.........', 'T.........', 'T.........', 'T.........', 'T.........', 'T.........', 'T.........', 'TT........']);
 }

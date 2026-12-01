@@ -43,6 +43,7 @@ export interface LandLifeConfig {
   /** An eaten critter comes back after this many seconds (when off screen). */
   respawnSeconds: number;
   pounce: { speedX: number; speedY: number; seconds: number; damage: number };
+  finds: { gemXpShare: number; summitXpShare: number; pickRadius: number };
   air: {
     /** One spot about every `spacing` px across the sea. */
     spacing: number;

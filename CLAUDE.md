@@ -282,6 +282,18 @@ Giant Octopus at 21, when their regions open. E2E: `tests/e2e/gates.mjs`; unit: 
 - `updateDrying`: safe for `drySafeSeconds`, then `dryDamagePerSecond` of max HP. Death cause 'dried'. The HUD shows the countdown and a warning.
 - E2E: `tests/e2e/land.mjs`.
 
+## The Trench Mountain (Dec 1, v1; `tools/islands/make_mountain.py`, `balance.json` islandShapes `mountain`, style `mountain`)
+A big stepped mountain (82 x 37 blocks, 36 above the water, top at y -864) standing on the Twilight Trench's cave roof at x 78000,
+for land heroes to climb. Steps are 3 blocks high (a jump plus the ledge grab). Template chars beyond `#`/`.`: `=` **semi-solid
+ledge** (`TileIsland.semi`; `moveBox` lands feet coming down onto one unless `drop`; walls, heads and swimmers ignore them;
+`standing`/`onSemi`; down on a ledge drops through, `GameScene.dropT`), `*` a **gem** and `^` the **summit flag** (`gems`, `summit`;
+`LandLifeSystem.finds`: touch to take, `landLife.finds` `gemXpShare` each, "Gem N/11"; the summit gives `summitXpShare` and a SUMMIT!
+banner, once per run). Mountain Goats (harmless, every other step) and Wild Boars live there. Art: grey rock with snow caps,
+wooden planks for ledges. The world gained sky: `world.skyAbove` (1400) px above y 0 (sky rect, stars, physics bounds);
+`GameScene.fitSky` keeps the camera's top at 0 unless the hero climbs higher, so sea play looks the same. `TileIslands.topAt`
+takes the highest top of overlapping islands; the Trench darkness (`regionDark`) applies only under the water. Map checks allow
+mountain/cave overlaps. E2E: `mountain.mjs`; unit: `tileIslands.test.ts` (semi-solids).
+
 ## The Nest and achievements (Nov 30; `GameScene` "the Nest", `src/systems/achievements.ts` pure, `menu.ts` "achievements and the Nest")
 - **The Nest** (`balance.json` "nest", art `terrainArt.makeNest`: a woven bowl with a dark door and eggs on the rim) stands on the
   Home Island at `offset` from its middle (`GameScene.nest`). Touching it (within `enterRadius` + the hero's size; land or air,

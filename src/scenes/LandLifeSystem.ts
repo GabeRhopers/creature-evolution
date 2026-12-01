@@ -46,6 +46,8 @@ export interface LandLifeHost {
   popup(text: string, x: number, y: number, color: string): void;
   /** The player stands on land (fighters only charge then). */
   onLand(): boolean;
+  /** A find picked up (a gem or the summit): XP share of a level, a message. */
+  found(xpShare: number, x: number, y: number, text: string, big: boolean): void;
 }
 
 /** World px per art px for critters (big enough to spot on an iPad). */
@@ -73,6 +75,8 @@ export class LandLifeSystem {
   readonly critters: Critter[] = [];
   readonly spots: AirSpot[];
   private spotImgs: Phaser.GameObjects.Image[] = [];
+  /** Gems and summit flags on the islands (the Trench Mountain). */
+  readonly finds: Array<{ x: number; y: number; img: Phaser.GameObjects.Image; summit: boolean; taken: boolean }> = [];
   private puff = 0;
   private clock = 0;
 
@@ -83,9 +87,12 @@ export class LandLifeSystem {
     let seed = 7;
     const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     for (const isl of host.islands) {
+      let k = 0;
       for (const span of walkSpans(isl, TILE)) {
         const kinds = kindsFor(span.style, this.cfg);
         if (!kinds.length) continue;
+        // The mountain has many short steps: goats on every other one is plenty.
+        if (span.style === 'mountain' && k++ % 2 === 1) continue;
         const n = crittersFor(span, this.cfg, TILE);
         for (let i = 0; i < n; i++) {
           // Take turns through the kinds that live here, so every island shows a mix (chickens first on sand).
@@ -110,6 +117,21 @@ export class LandLifeSystem {
         const img = scene.add.image(x, span.y, critterKey(kind, 0)).setOrigin(0.5, 1).setScale(SCALE).setDepth(9);
         img.name = 'critter';
         this.critters.push(this.make(kind, span, x, img, rand));
+      }
+    }
+    for (const isl of host.islands) {
+      for (const g of isl.gems ?? []) {
+        const x = isl.left + g.c * TILE + TILE / 2, y = isl.top + g.r * TILE + TILE / 2;
+        const img = scene.add.image(x, y, 'mt_gem').setScale(SCALE).setDepth(9);
+        img.name = 'gem';
+        scene.tweens.add({ targets: img, y: y - 6, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+        this.finds.push({ x, y, img, summit: false, taken: false });
+      }
+      if (isl.summit) {
+        const x = isl.left + isl.summit.c * TILE + TILE / 2, y = isl.top + (isl.summit.r + 1) * TILE;
+        const img = scene.add.image(x, y, 'mt_flag').setOrigin(0.1, 1).setScale(SCALE).setDepth(9);
+        img.name = 'summit';
+        this.finds.push({ x, y: y - 30, img, summit: true, taken: false });
       }
     }
     this.spots = airSpots(host.worldWidth, host.surfaceY, host.seabedTop, this.cfg.air, host.isSolid);
@@ -159,6 +181,21 @@ export class LandLifeSystem {
       // A fleeing chicken flaps: little hops.
       const hop = c.s.fleeing && c.kind === 'chicken' ? Math.abs(Math.sin(c.anim * 1.6)) * 6 : 0;
       c.img.setTexture(critterKey(c.kind, frame)).setPosition(c.s.x, c.span.y - hop).setFlipX(c.s.dir < 0);
+    }
+    // Finds: picked up by touching them (any hero that gets up there).
+    const fc = this.cfg.finds;
+    for (const f of this.finds) {
+      if (f.taken || Math.abs(f.x - p.x) > fc.pickRadius + p.size || Math.abs(f.y - p.y) > fc.pickRadius + p.size) continue;
+      f.taken = true;
+      if (f.summit) {
+        f.img.setTint(0xfee761);
+        this.host.found(fc.summitXpShare, f.x, f.y, 'SUMMIT!', true);
+      } else {
+        f.img.setVisible(false);
+        const got = this.finds.filter((k) => !k.summit && k.taken).length;
+        const all = this.finds.filter((k) => !k.summit).length;
+        this.host.found(fc.gemXpShare, f.x, f.y, `Gem ${got}/${all}`, false);
+      }
     }
     // Air spots: drawn for land heroes near the player, puffing bubbles.
     const show = this.host.landHero();
