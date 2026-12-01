@@ -42,8 +42,13 @@ await G(() => {
   const c = ll.critters.filter((k) => k.gone <= 0 && k.img.visible).sort((a, b) => Math.abs(a.span.y - feet) - Math.abs(b.span.y - feet))[0];
   c.s.x = m.x + 4; c.s.moving = false; c.s.t = 99; window.__ate = 0;
 });
-await p.keyboard.down('Space'); await p.waitForTimeout(200); await p.keyboard.up('Space');
-const ate1 = await waitFor((bf) => window.game.scene.getScene('Game').landLife.critters.filter((k) => k.gone > 0).length > bf.gone, 8000, before);
+// CI runs at a few frames a second: a tap can fall between two frames, so tap again (up to 4 times) if needed.
+let ate1 = false;
+for (let tries = 0; tries < 4 && !ate1; tries++) {
+  await waitFor(() => { const g = window.game.scene.getScene('Game'); return !g.pendingBites.has(g.playerCreature) && g.player.biteCooldown <= 0; }, 8000);
+  await p.keyboard.down('Space'); await p.waitForTimeout(400); await p.keyboard.up('Space');
+  ate1 = await waitFor((bf) => window.game.scene.getScene('Game').landLife.critters.filter((k) => k.gone > 0).length > bf.gone, 4000, before);
+}
 if (!ate1) console.log('debug', await G(() => { const g = window.game.scene.getScene('Game'), m = g.player.mouthPoint(), b = g.pendingBites.get(g.playerCreature);
   return JSON.stringify({ ls: g.landState, m: [m.x | 0, m.y | 0], cd: g.player.biteCooldown, bite: b ? b.phase : null, paused: window.game.scene.isPaused('Game'), focus: document.activeElement?.id,
     near: g.landLife.critters.filter((k) => k.img.visible).map((k) => [k.kind, k.s.x | 0, k.span.y, k.gone]).slice(0, 6) }); }));
