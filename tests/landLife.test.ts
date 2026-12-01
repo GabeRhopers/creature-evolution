@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { airSpotAt, airSpots, critterStep, crittersFor, kindsFor, walkSpans, type LandLifeConfig } from '../src/systems/landLife';
+import { airSpotAt, airSpots, critterStep, crittersFor, fighterStep, hostilesFor, kindsFor, walkSpans, type LandLifeConfig } from '../src/systems/landLife';
 import { buildIsland, TILE } from '../src/systems/tileIslands';
 import { BALANCE } from '../src/data';
 
@@ -39,5 +39,25 @@ describe('land life', () => {
     expect(spots.every((s) => s.y < 5000 && s.y > 288)).toBe(true);
     expect(airSpotAt(spots, spots[0].x + 10, spots[0].y, cfg.air.radius)).toBe(spots[0]);
     expect(airSpotAt(spots, spots[0].x + 500, spots[0].y, cfg.air.radius)).toBeNull();
+  });
+});
+
+describe('land fighters', () => {
+  const span = { island: 0, style: 'sand', x0: 0, x1: TILE * 12, y: 100 };
+  const boar = cfg.kinds.boar;
+  it('live only on long runs of their style', () => {
+    expect(hostilesFor(span, cfg, TILE)).toContain('boar');
+    expect(hostilesFor({ ...span, x1: TILE * 3 }, cfg, TILE)).toEqual([]);
+    expect(kindsFor('sand', cfg)).not.toContain('boar');
+  });
+  it('snorts, then charges a hunter on its run, then rests', () => {
+    let st = fighterStep('idle', 0, 200, span, boar, { x: 100, y: 100, onLand: true }, 0.1);
+    expect(st.mode).toBe('windup');
+    st = fighterStep(st.mode, 0, 200, span, boar, { x: 100, y: 100, onLand: true }, 1);
+    expect(st.mode).toBe('charge');
+    st = fighterStep('charge', 1, 200, span, boar, { x: 100, y: 100, onLand: true }, 0.1);
+    expect(st.move).toBeLessThan(0);
+    // A hunter in the water is left alone.
+    expect(fighterStep('idle', 0, 200, span, boar, { x: 100, y: 100, onLand: false }, 0.1).mode).toBe('idle');
   });
 });

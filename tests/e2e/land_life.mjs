@@ -62,6 +62,37 @@ const after = await G(() => { const g = window.game.scene.getScene('Game'); retu
 ok(after.lvl > before.lvl || after.xp > before.xp, `it gives XP (${before.xp} -> ${after.xp})`);
 if (shots) await p.screenshot({ path: `${shots}/land_life_bite.png` });
 
+// Fighters: a Wild Boar or Monitor Lizard snorts, charges and hurts the raptor; a pounce (Lunge on land) and bites beat it.
+const fighter = await G(() => {
+  const g = window.game.scene.getScene('Game'), ll = g.landLife;
+  const f = ll.critters.find((k) => ll.cfg.kinds[k.kind].hostile);
+  if (!f) return null;
+  window.__f = f; g.player.invulnTimer = 0; g.player.hp = g.player.maxHp;
+  // Stand on its run, a little away from it, facing it.
+  const x = Math.max(f.span.x0 + 40, f.s.x - 160);
+  g.landState = 'land'; g.player.arcadeBody.reset(x, f.span.y - g.player.arcadeBody.halfHeight * 0.85); g.player.heading = 0;
+  g.cameras.main.centerOn(x, f.span.y);
+  return { kind: f.kind, count: ll.critters.filter((k) => ll.cfg.kinds[k.kind].hostile).length };
+});
+ok(!!fighter && fighter.count >= 3, `islands have fighters (${JSON.stringify(fighter)})`);
+ok(await waitFor(() => window.__f.mode === 'windup' || window.__f.mode === 'charge', 6000), 'it sees the raptor and snorts');
+const hp0 = await G(() => window.game.scene.getScene('Game').player.maxHp);
+ok(await waitFor((h) => window.game.scene.getScene('Game').player.hp < h, 15000, hp0), 'it charges and hurts the raptor');
+if (shots) await p.screenshot({ path: `${shots}/land_life_boar.png` });
+// Beat it: land, face it, pounce and bite until it is eaten.
+let beaten = false;
+for (let i = 0; i < 12 && !beaten; i++) {
+  await waitFor(() => window.game.scene.getScene('Game').landState === 'land', 8000);
+  await G(() => { const g = window.game.scene.getScene('Game'), f = window.__f; g.player.invulnTimer = 9; g.player.hp = g.player.maxHp; g.player.dashCooldown = 0; g.player.stamina = 100;
+    g.player.heading = f.s.x >= g.player.x ? 0 : Math.PI; const m = g.player.mouthPoint(); f.s.x = m.x + (f.s.x >= g.player.x ? 10 : -10); f.mode = 'rest'; f.mt = 3; });
+  await G(() => { window.game.scene.getScene('Game').useAbility(); });
+  await p.waitForTimeout(400);
+  await waitFor(() => { const g = window.game.scene.getScene('Game'); return !g.pendingBites.has(g.playerCreature) && g.player.biteCooldown <= 0; }, 8000);
+  await p.keyboard.down('Space'); await p.waitForTimeout(150); await p.keyboard.up('Space');
+  beaten = await waitFor(() => window.__f.gone > 0, 3000);
+}
+ok(beaten, 'a pounce and bites beat it, and it is eaten');
+
 // Getting on the islands is easy: from the water beside the Home Island, jump out (up) and push toward it: the raptor climbs on.
 await G(() => {
   const g = window.game.scene.getScene('Game'), isl = g.terrain.islands.list.find((i) => i.shape === 'home');

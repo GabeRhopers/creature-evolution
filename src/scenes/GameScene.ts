@@ -808,6 +808,21 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     const st = p.stage;
     if (!st || this.dead || this.evolveLock > 0) return;
     const ab = BALANCE.abilities;
+    if (st.ability === 'lunge' && this.landHero && this.landState === 'land') {
+      // On land the Lunge is a pounce: a leap forward that bites what it lands on.
+      if (p.tryDash()) {
+        const pc = BALANCE.landLife.pounce;
+        const dir = Math.cos(p.heading) < 0 ? -1 : 1;
+        this.landState = 'air';
+        this.jumpReady = false;
+        p.arcadeBody.setVelocity(dir * pc.speedX, -pc.speedY);
+        this.pounceT = pc.seconds;
+        p.openJaw(BALANCE.combat.bite.windup);
+        this.sfx.dash();
+        this.hud.popup('POUNCE!', p.x, p.y - p.size * 1.6, false, '#feae34');
+      }
+      return;
+    }
     if (st.ability === 'lunge' || st.ability === 'dart') {
       if (p.tryDash()) {
         this.burst(p.x, p.y, p.size * 0.5);
@@ -1297,6 +1312,27 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   fisher!: FisherSystem;
   landLife!: LandLifeSystem;
 
+  /** A land fighter (Wild Boar, Monitor Lizard) hits the player: damage, knocked up and away, a short safety time. */
+  private landHit(share: number, fromX: number, name: string): void {
+    const p = this.player;
+    if (this.dead || p.invulnTimer > 0) return;
+    const def = BALANCE.playerDefense;
+    const dmg = Math.min(p.armored(p.maxHp * share), p.maxHp * def.maxHitFraction);
+    const killed = p.takeDamage(dmg, false);
+    p.invulnTimer = def.invulnerableSeconds;
+    const away = p.x >= fromX ? 1 : -1;
+    this.landState = 'air';
+    p.arcadeBody.setVelocity(away * 260, -380);
+    this.hud.popup(`${name} -${Math.round(dmg)}`, p.x, p.y - p.size, true, '#ff5c5c');
+    this.hud.hurt();
+    this.sfx.hurt();
+    this.cameras.main.shake(140, 0.006);
+    if (killed) this.playerDied(null, 'bitten');
+  }
+
+  /** Seconds left of a land hero's pounce (its Lunge on land): it bites whatever it lands on. */
+  private pounceT = 0;
+
   /** Chickens and friends on the islands, and air spots under the water (src/scenes/LandLifeSystem.ts). */
   private buildLandLife(): void {
     this.landLife = new LandLifeSystem({
@@ -1309,6 +1345,9 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       player: () => this.player,
       landHero: () => !!this.landHero && !this.menuMode,
       bubbles: (x, y, size) => this.burst(x, y, size),
+      popup: (t, x, y, color) => this.hud.popup(t, x, y, false, color),
+      onLand: () => !this.menuMode && !this.dead && this.landState !== 'water',
+      hurt: (share, fromX, name) => this.landHit(share, fromX, name),
       eat: (share, x, y, name) => {
         const p = this.player;
         const xp = Math.max(1, Math.round(p.xpNeeded * share));
@@ -2641,7 +2680,18 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       }
       const lhA = this.landHero;
       // A land hero falls faster (a short hop) and never drifts faster than airSpeedMax sideways.
-      if (lhA) vx = Phaser.Math.Clamp(vx, -lhA.airSpeedMax, lhA.airSpeedMax);
+      if (this.pounceT > 0) {
+        this.pounceT -= dt;
+        const m = p.mouthPoint();
+        if (this.landLife.biteAt(m.x, m.y, p.mouthRadius(true) + p.size * 0.6, BALANCE.landLife.pounce.damage)) {
+          this.pounceT = 0;
+          this.playerBites++;
+          p.snapJaw(BALANCE.combat.bite.recovery);
+          vx *= 0.3;
+        }
+      }
+      const capX = lhA ? (this.pounceT > 0 ? BALANCE.landLife.pounce.speedX : lhA.airSpeedMax) : Infinity;
+      if (lhA) vx = Phaser.Math.Clamp(vx, -capX, capX);
       body.setVelocity(vx, body.velocity.y + (lhA ? lhA.gravity : L.gravity) * dt);
       p.heading = Math.atan2(body.velocity.y, body.velocity.x || 0.001);
       const m = land.moveBox(p.x, p.y + foot, half, height, body.velocity.x, body.velocity.y, dt);
@@ -2665,6 +2715,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
         this.burst(p.x, surfaceY, p.size * 0.5);
       }
     } else {
+      this.pounceT = 0;
       // On an island: walk left and right; walls stop you; walk off the edge to fall; push up and sprint to hop.
       const dx = intent.strength > 0 ? intent.dirX * intent.strength : 0;
       const lh = this.landHero;

@@ -12,6 +12,9 @@ import {
   airSpotAt,
   airSpots,
   critterStep,
+  fighterStep,
+  hostilesFor,
+  type FighterMode,
   crittersFor,
   kindsFor,
   walkSpans,
@@ -21,6 +24,7 @@ import {
   type WalkSpan,
 } from '../systems/landLife';
 import { critterKey, makeLandLifeArt } from '../systems/landCritterArt';
+import type { CritterKind } from '../systems/landLife';
 
 export interface LandLifeHost {
   scene: Phaser.Scene;
@@ -37,6 +41,11 @@ export interface LandLifeHost {
   eat(xpShare: number, x: number, y: number, name: string): void;
   /** Rising bubbles (the game's pooled bubble burst). */
   bubbles(x: number, y: number, size: number): void;
+  /** A fighter hits the player (share of max health) from x. */
+  hurt(share: number, fromX: number, name: string): void;
+  popup(text: string, x: number, y: number, color: string): void;
+  /** The player stands on land (fighters only charge then). */
+  onLand(): boolean;
 }
 
 /** World px per art px for critters (big enough to spot on an iPad). */
@@ -52,6 +61,11 @@ interface Critter {
   /** Seconds until it comes back after being eaten (0 = here). */
   gone: number;
   anim: number;
+  /** Fighters: health in bites, mood, its timer, time until it can hit again. */
+  hp: number;
+  mode: FighterMode;
+  mt: number;
+  hitCd: number;
 }
 
 export class LandLifeSystem {
@@ -79,8 +93,21 @@ export class LandLifeSystem {
           const x = span.x0 + ((i + 0.5) / n) * (span.x1 - span.x0);
           const img = scene.add.image(x, span.y, critterKey(kind, 0)).setOrigin(0.5, 1).setScale(SCALE).setDepth(9);
           img.name = 'critter';
-          this.critters.push({ kind, span, img, gone: 0, anim: rand(), s: { x, dir: rand() < 0.5 ? -1 : 1, t: rand() * 2, moving: false, fleeing: false } });
+          this.critters.push(this.make(kind, span, x, img, rand));
         }
+      }
+    }
+    // Fighters: one on every other long enough run.
+    let turn = 0;
+    for (const isl of host.islands) {
+      for (const span of walkSpans(isl, TILE)) {
+        const kinds = hostilesFor(span, this.cfg, TILE);
+        if (!kinds.length || turn++ % 2 === 1) continue;
+        const kind = kinds[0];
+        const x = span.x0 + (span.x1 - span.x0) * 0.7;
+        const img = scene.add.image(x, span.y, critterKey(kind, 0)).setOrigin(0.5, 1).setScale(SCALE).setDepth(9);
+        img.name = 'critter';
+        this.critters.push(this.make(kind, span, x, img, rand));
       }
     }
     this.spots = airSpots(host.worldWidth, host.surfaceY, host.seabedTop, this.cfg.air, host.isSolid);
@@ -89,6 +116,13 @@ export class LandLifeSystem {
       img.name = 'air-spot';
       this.spotImgs.push(img);
     }
+  }
+
+  private make(kind: string, span: WalkSpan, x: number, img: Phaser.GameObjects.Image, rand: () => number): Critter {
+    return {
+      kind, span, img, gone: 0, anim: rand(), hp: this.cfg.kinds[kind].hp ?? 1, mode: 'idle', mt: 0, hitCd: 0,
+      s: { x, dir: rand() < 0.5 ? -1 : 1, t: rand() * 2, moving: false, fleeing: false },
+    };
   }
 
   update(dt: number): void {
@@ -104,6 +138,8 @@ export class LandLifeSystem {
         if (c.gone <= 0 && near && Math.abs(c.s.x - p.x) < 700) c.gone = 1;
         if (c.gone <= 0) {
           c.s.x = c.span.x0 + rand() * (c.span.x1 - c.span.x0);
+          c.hp = this.cfg.kinds[c.kind].hp ?? 1;
+          c.mode = 'idle';
           c.img.setVisible(true);
         }
         continue;
@@ -111,6 +147,10 @@ export class LandLifeSystem {
       c.img.setVisible(near);
       if (!near) continue;
       const kind = this.cfg.kinds[c.kind];
+      if (kind.hostile) {
+        this.fight(c, kind, p, dt, rand);
+        continue;
+      }
       c.s = critterStep(c.s, c.span, kind, this.cfg, { x: p.x, y: p.y }, dt, rand);
       c.anim += dt * (c.s.fleeing ? 10 : 5);
       const frame = c.s.moving ? Math.floor(c.anim) % 2 : 0;
@@ -133,8 +173,45 @@ export class LandLifeSystem {
     });
   }
 
-  /** The jaws snap at `mouth` with `reach`: eat the nearest critter there. Returns true if one was eaten. */
-  biteAt(mx: number, my: number, reach: number): boolean {
+  /** A fighter: wanders when calm, snorts then charges a player on its run, hurts it on contact, then backs off. */
+  private fight(c: Critter, kind: CritterKind, p: { x: number; y: number; size: number }, dt: number, rand: () => number): void {
+    const onLand = this.host.onLand();
+    c.hitCd -= dt;
+    const was = c.mode;
+    const step = fighterStep(c.mode, c.mt, c.s.x, c.span, kind, { x: p.x, y: p.y, onLand }, dt);
+    c.mode = step.mode;
+    c.mt = step.t;
+    if (step.dir) c.s.dir = step.dir;
+    if (c.mode === 'windup' && was !== 'windup') this.host.popup('!', c.s.x, c.span.y - 60, '#ff5c5c');
+    if (c.mode === 'idle') {
+      // Calm: wander like the others (never flees).
+      c.s = critterStep(c.s, c.span, kind, { ...this.cfg, fleeRadius: 0 }, null, dt, rand);
+    } else {
+      const lo = c.span.x0 + kind.radius;
+      const hi = Math.max(lo, c.span.x1 - kind.radius);
+      c.s.x = Phaser.Math.Clamp(c.s.x + step.move, lo, hi);
+      c.s.moving = c.mode === 'charge';
+    }
+    // Contact while charging (or standing in its face): a hit, then it backs off.
+    const touching = onLand && Math.abs(p.x - c.s.x) < kind.radius + p.size * 0.7 && Math.abs(p.y - (c.span.y - kind.radius)) < 50;
+    if (touching && c.hitCd <= 0 && (c.mode === 'charge' || c.mode === 'windup')) {
+      c.hitCd = 1.4;
+      c.mode = 'rest';
+      c.mt = 1.2;
+      this.host.hurt(kind.damage ?? 0.1, c.s.x, kind.name);
+    }
+    c.anim += dt * (c.mode === 'charge' ? 12 : 5);
+    const frame = c.s.moving ? Math.floor(c.anim) % 2 : 0;
+    const shake = c.mode === 'windup' ? Math.sin(c.anim * 40) * 2 : 0;
+    c.img.setTexture(critterKey(c.kind, frame)).setPosition(c.s.x + shake, c.span.y).setFlipX(c.s.dir < 0);
+    c.img.setTint(c.hitCd > 1.1 ? 0xffffff : c.mode === 'charge' ? 0xffb0b0 : 0xffffff);
+  }
+
+  /**
+   * The jaws snap at `mouth` with `reach` (`damage` = bites' worth, 2 for a pounce): the nearest critter there is eaten; a
+   * fighter loses health first and is eaten when beaten. Returns true if it hit something.
+   */
+  biteAt(mx: number, my: number, reach: number, damage = 1): boolean {
     let best: Critter | null = null;
     let bd = Infinity;
     for (const c of this.critters) {
@@ -153,6 +230,20 @@ export class LandLifeSystem {
     }
     if (!best) return false;
     const kind = this.cfg.kinds[best.kind];
+    if (kind.hostile) {
+      best.hp -= damage;
+      if (best.hp > 0) {
+        // Hurt: knocked back along its run, stunned for a moment.
+        const dir = best.s.x >= mx ? 1 : -1;
+        best.s.x = Phaser.Math.Clamp(best.s.x + dir * 40, best.span.x0 + kind.radius, best.span.x1 - kind.radius);
+        best.mode = 'rest';
+        best.mt = 0.8;
+        best.hitCd = Math.max(best.hitCd, 0.8);
+        best.img.setTint(0xff5c5c);
+        this.host.popup(`${kind.name}: ${best.hp} left`, best.s.x, best.span.y - 60, '#feae34');
+        return true;
+      }
+    }
     best.gone = this.cfg.respawnSeconds;
     best.img.setVisible(false);
     this.host.eat(kind.xpShare, best.s.x, best.span.y - kind.radius, kind.name);
