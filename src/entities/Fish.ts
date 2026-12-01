@@ -382,15 +382,8 @@ export class Fish extends Phaser.Physics.Arcade.Sprite {
       this.frozenV = null;
     }
 
+    this.tickTimers(dt);
     const c = BALANCE.combat;
-    this.stunTimer = Math.max(0, this.stunTimer - dt);
-    this.dashTimer = Math.max(0, this.dashTimer - dt);
-    this.dashCooldown = Math.max(0, this.dashCooldown - dt);
-    this.biteCooldown = Math.max(0, this.biteCooldown - dt);
-    this.invulnTimer = Math.max(0, this.invulnTimer - dt);
-    this.sinceHurt += dt;
-    // Slow regeneration when out of combat for a while.
-    if (this.sinceHurt > c.regenDelaySeconds && this.hp < this.maxHp) this.heal(this.maxHp * c.regenPerSecond * dt);
 
     const len = Math.hypot(intent.dirX, intent.dirY);
     const thrust = len > 0.0001 && !this.stunned ? Phaser.Math.Clamp(intent.strength, 0, 1) : 0;
@@ -470,7 +463,34 @@ export class Fish extends Phaser.Physics.Arcade.Sprite {
   }
 
   /** Out of the water there is no swimming: just turn the sprite to the heading and animate. */
+  /** Cooldowns, stun, safety time and slow healing: they run in the water (`swim`) and out of it (`pose`). */
+  private tickTimers(dt: number): void {
+    const c = BALANCE.combat;
+    this.stunTimer = Math.max(0, this.stunTimer - dt);
+    this.dashTimer = Math.max(0, this.dashTimer - dt);
+    this.dashCooldown = Math.max(0, this.dashCooldown - dt);
+    this.biteCooldown = Math.max(0, this.biteCooldown - dt);
+    this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    this.sinceHurt += dt;
+    // Slow regeneration when out of combat for a while.
+    if (this.sinceHurt > c.regenDelaySeconds && this.hp < this.maxHp) this.heal(this.maxHp * c.regenPerSecond * dt);
+  }
+
+  /**
+   * Out of the water (walking, jumping): the timers still run (Nov 30 bug: on land the bite cooldown never ran out, so after
+   * the first bite a land hero could never bite again), stamina comes back, hit-stop ends, then the look updates.
+   */
   pose(dt: number): void {
+    if (this.freezeT > 0) {
+      this.freezeT -= dt;
+      if (this.freezeT <= 0) this.frozenV = null;
+    }
+    this.tickTimers(dt);
+    const st = BALANCE.stamina;
+    this.isSprinting = false;
+    this.sinceSprint += dt;
+    if (this.sinceSprint >= st.regenDelay) this.stamina = Math.min(st.max, this.stamina + st.regenPerSecond * dt);
+    if (this.exhausted && this.stamina >= st.exhaustedThreshold) this.exhausted = false;
     this.updateVisual(dt);
   }
 
