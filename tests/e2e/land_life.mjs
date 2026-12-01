@@ -61,8 +61,17 @@ for (const kind of ['chicken', 'lizard', 'crab', 'penguin']) {
     c.img.setVisible(true).setPosition(c.s.x, feet);
     window.__k = c; return true;
   }, kind);
-  await p.keyboard.down('Space'); await p.waitForTimeout(150); await p.keyboard.up('Space');
-  ok(okKind && await waitFor(() => window.__k.gone > 0, 5000), `a ${kind} can be eaten`);
+  // CI runs at a few frames a second: a short tap can fall between two frames, so tap again (up to 4 times) if needed.
+  let eaten = false;
+  for (let tries = 0; tries < 4 && okKind && !eaten; tries++) {
+    await waitFor(() => { const g = window.game.scene.getScene('Game'); return !g.pendingBites.has(g.playerCreature) && g.player.biteCooldown <= 0; }, 8000);
+    await G(() => { const g = window.game.scene.getScene('Game'), m = g.player.mouthPoint(), k = window.__k; k.s.x = m.x + 6; k.img.setPosition(k.s.x, k.span.y); });
+    await p.keyboard.down('Space'); await p.waitForTimeout(400); await p.keyboard.up('Space');
+    eaten = await waitFor(() => window.__k.gone > 0, 4000);
+  }
+  if (!eaten) console.log('debug', kind, await G(() => { const g = window.game.scene.getScene('Game'), m = g.player.mouthPoint(), k = window.__k, b = g.pendingBites.get(g.playerCreature);
+    return JSON.stringify({ ls: g.landState, m: [m.x | 0, m.y | 0], k: [k.s.x | 0, k.span.y, k.img.visible, k.gone], cd: g.player.biteCooldown, b: b ? b.phase : null, paused: window.game.scene.isPaused('Game') }); }));
+  ok(eaten, `a ${kind} can be eaten`);
 }
 const after = await G(() => { const g = window.game.scene.getScene('Game'); return { xp: g.player.xp, lvl: g.player.level }; });
 ok(after.lvl > before.lvl || after.xp > before.xp, `it gives XP (${before.xp} -> ${after.xp})`);
