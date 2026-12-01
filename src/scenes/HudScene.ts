@@ -1,3 +1,4 @@
+import { readTest } from '../ui/testSettings';
 import { safeBottom } from '../ui/safeArea';
 import Phaser from 'phaser';
 import { Music } from '../audio/Music';
@@ -74,7 +75,10 @@ export class HudScene extends Phaser.Scene {
   private music?: Phaser.Sound.BaseSound;
   private soundtrack?: Music;
   /** Developer buttons (TUNE, GROW) only with ?dev in the URL. */
-  private readonly dev = new URLSearchParams(window.location.search).has('dev');
+  /** Developer buttons: the ?dev=1 link, or Options > Testing > Developer buttons. */
+  private get dev(): boolean {
+    return new URLSearchParams(window.location.search).has('dev') || readTest().devButtons;
+  }
   musicOn = true;
   sfxOn = true;
   private joystick!: Joystick;
@@ -95,6 +99,7 @@ export class HudScene extends Phaser.Scene {
   private eatBtn!: Phaser.GameObjects.Arc;
   private eatLabel!: Phaser.GameObjects.Text;
   private gearBtn!: Phaser.GameObjects.Text;
+  private devCheck = 0;
   private growBtn!: Phaser.GameObjects.Text;
   private popups: Phaser.GameObjects.Text[] = [];
   private status!: Phaser.GameObjects.Text;
@@ -540,8 +545,8 @@ export class HudScene extends Phaser.Scene {
     this.clock.setPosition(width - 130, 14);
     this.clockBack.setPosition(width - 130, 36);
     this.clockBar.setPosition(width - 194, 36);
-    this.gearBtn.setPosition(width - 12, 58);
-    this.growBtn.setPosition(width - 12, 92);
+    this.gearBtn.setPosition(width - 12, 58).setVisible(this.dev);
+    this.growBtn.setPosition(width - 12, 92).setVisible(this.dev);
     this.status.setPosition(width / 2, 14);
     this.deathShade.setSize(width, this.scale.height);
     this.deathTitle.setPosition(width / 2, height * 0.4);
@@ -636,6 +641,13 @@ export class HudScene extends Phaser.Scene {
         this.hideDeath();
         this.game$.goHome();
       }
+    }
+    // Developer buttons follow Options > Testing (checked once a second).
+    if (this.time.now - this.devCheck > 1000) {
+      this.devCheck = this.time.now;
+      const d = this.dev;
+      this.gearBtn.setVisible(d);
+      this.growBtn.setVisible(d);
     }
     // Land heroes get the retro D-pad on touch (steady walking, up = jump); sea heroes keep the floating stick.
     if (this.joystick.dpad !== !!g.landHero) {

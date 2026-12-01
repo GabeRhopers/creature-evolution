@@ -14,6 +14,7 @@ import { openedFromSave, type GatesConfig } from '../systems/gates';
 import { GateSystem } from './GateSystem';
 import { FisherSystem } from './FisherSystem';
 import { LandLifeSystem } from './LandLifeSystem';
+import { readTest, testActive } from '../ui/testSettings';
 import { arenaLayout, beatenFromSave, bossPerks, clampToBox, inBox, shockMul, type ArenaConfig, type ArenaLayout, type BossDef } from '../systems/bosses';
 import { makeArena, makeCaveEntrance } from '../systems/arenaArt';
 import { BossSystem } from './BossSystem';
@@ -390,6 +391,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     this.buildBosses();
     this.buildFisher();
     this.buildLandLife();
+    this.applyTestStart(resumed);
     if (BOT_MODE) {
       this.bot = new PlayerBot(this);
       playtestLog().run++;
@@ -694,7 +696,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
 
   /** Tell the home screen how this run went (best record, lifetime stats). */
   private reportRun(ended: boolean, cause?: DeathCause): void {
-    if (this.menuMode || BOT_MODE || this.testMode || this.runReported) return;
+    if (this.menuMode || BOT_MODE || this.testMode || this.testRun || this.runReported) return;
     if (ended) this.runReported = true;
     const level = Math.max(this.stats.maxLevel, this.player?.level ?? 1);
     window.dispatchEvent(
@@ -1422,6 +1424,54 @@ export class GameScene extends Phaser.Scene implements AIWorld {
 
   fisher!: FisherSystem;
   landLife!: LandLifeSystem;
+
+  /** Options > Testing: never die this run (a hit that would kill heals you instead). */
+  testNoDeath = false;
+  /** This run was started with testing options (records are not kept). */
+  testRun = false;
+
+  /**
+   * Options > Testing (src/ui/testSettings.ts), for a new run (not a continued one): start at a level (crabs below it count as
+   * beaten), in a region (on an island there for a land hero), with every gate open; and never die.
+   */
+  private applyTestStart(resumed: boolean): void {
+    this.testNoDeath = false;
+    this.testRun = false;
+    if (this.menuMode || BOT_MODE || this.testMode) return;
+    const t = readTest();
+    if (!testActive(t)) return;
+    this.testRun = true;
+    this.testNoDeath = t.noDeath;
+    if (resumed) return;
+    const p = this.player;
+    if (t.startLevel > p.level) {
+      p.setLevel(t.startLevel);
+      p.hp = p.maxHp;
+      this.stats.maxLevel = t.startLevel;
+      this.crabLevel = Math.max(this.crabLevel, Math.floor(t.startLevel / 10) * 10);
+      this.stomach.reset(p.level);
+      this.applyPerks();
+    }
+    if (t.openAll) this.gates.openAll();
+    const reg = (BALANCE.regions.list as Array<{ id: string; from: number; to: number }>).find((r) => r.id === t.region);
+    if (reg) {
+      const mid = (reg.from + reg.to) / 2;
+      const isl = this.landHero ? this.terrain.islands.list.filter((i) => i.left > reg.from && i.left + i.width < reg.to && i.style !== 'cave').sort((a, b) => Math.abs(a.x - mid) - Math.abs(b.x - mid))[0] : undefined;
+      const body = p.arcadeBody;
+      if (isl) {
+        const x = isl.left + isl.width / 2;
+        const top = this.terrain.islands.topAt(x) ?? BALANCE.world.surfaceY;
+        body.reset(x, top - body.halfHeight * 0.85 - 20);
+        this.landState = 'air';
+      } else {
+        body.reset(mid, BALANCE.world.surfaceY + (this.seabedTop - BALANCE.world.surfaceY) * 0.15);
+        this.landState = 'water';
+      }
+      body.setVelocity(0, 0);
+      this.cameras.main.centerOn(p.x, p.y);
+    }
+    this.time.delayedCall(600, () => this.hud?.popup(`TEST: level ${p.level}${t.noDeath ? ", can't die" : ''}`, p.x, p.y - p.size * 2, true, '#9fd3ff'));
+  }
 
   /** A land fighter (Wild Boar, Monitor Lizard) hits the player: damage, knocked up and away, a short safety time. */
   private landHit(share: number, fromX: number, name: string): void {
@@ -2351,6 +2401,15 @@ export class GameScene extends Phaser.Scene implements AIWorld {
 
   playerDied(by: Creature | null, how: DeathCause): void {
     if (this.dead) return;
+    // Options > Testing: can't die.
+    if (this.testNoDeath && !this.menuMode) {
+      this.player.hp = this.player.maxHp;
+      this.player.invulnTimer = 2;
+      this.breath = this.landHero?.breathSeconds ?? 0;
+      this.dryTime = 0;
+      this.hud.popup("TEST: saved from death", this.player.x, this.player.y - this.player.size * 2, true, '#9fd3ff');
+      return;
+    }
     // Losing inside a boss arena is not the end of the run.
     if (this.arena) return this.arenaLoss(by);
     this.sfx.death();

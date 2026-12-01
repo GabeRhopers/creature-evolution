@@ -4,6 +4,7 @@
 // fish run live, with no player. PLAY starts a run; CONTINUE picks up a saved
 // one; HOME (pause or death screen) returns here. Settings, records and the
 // run checkpoint go through the SaveManager (src/save).
+import { readTest, testSummary, writeTest, TEST_LEVELS } from './testSettings';
 import type Phaser from 'phaser';
 import { ALL_SPECIES_LOOKS, ALL_STAGE_SKINS, BALANCE, DEFAULT_HERO, HEROES, SPECIES, heroStages, isHero, landHeroOf, legendLevel, tideName, tideOf, type DifficultyName } from '../data';
 import { levelToSwallow } from '../systems/growth';
@@ -770,12 +771,15 @@ export function initMenu(game: Phaser.Game): void {
       `<h3>Options</h3>${optionsHtml()}
       <div class="toggle"><span>Your crocodile<br><span style="color:var(--muted);font-size:13px">Drawings from Sprite Studio</span></span><select id="oSkin" aria-label="Your crocodile"><option value="">Grows with each stage</option></select></div>
       <div class="toggle"><span>Controller buttons<br><span style="color:var(--muted);font-size:13px">Choose which button does what</span></span><button class="btn" id="oPad">Set up</button></div>
-      <div class="toggle"><span>Enemy settings<br><span style="color:var(--muted);font-size:13px">${enemiesChanged() ? 'Changed on this device' : 'When enemies appear, how strong they are'}</span></span><button class="btn" id="oEnemies">Edit</button></div>
-      <div class="toggle"><span>Backup<br><span style="color:var(--muted);font-size:13px">Every player, saved game and Sprite Studio drawing in one file</span></span><span class="row" style="margin:0"><button class="btn" id="oBackup">Save file</button><button class="btn" id="oRestore">Load file</button></span></div>
       <div class="toggle"><span>Tips for new players<br><span style="color:var(--muted);font-size:13px">${opts.coachDone ? 'Done. Show them again on the next run' : 'They show on your next run'}</span></span><button class="btn" id="oCoach"${opts.coachDone ? '' : ' disabled'}>Show again</button></div>
-      <div class="toggle"><span>Playtest log<br><span style="color:var(--muted);font-size:13px">${playLine()}</span></span><button class="btn" id="oPlaylog">Show</button></div>
+      <h4 class="en-group">Testing and admin</h4>
+      <div class="toggle"><span>Testing<br><span style="color:var(--muted);font-size:13px">${esc(testSummary(readTest(), regionName))}</span></span><button class="btn" id="oTest">Set up</button></div>
+      <div class="toggle"><span>Enemy settings<br><span style="color:var(--muted);font-size:13px">${enemiesChanged() ? 'Changed on this device' : 'When enemies appear, how strong they are'}</span></span><button class="btn" id="oEnemies">Edit</button></div>
       <div class="toggle"><span>Performance meter<br><span style="color:var(--muted);font-size:13px">${perfLine()}</span></span><button class="btn" id="oPerf" aria-pressed="${perfMeterShown()}">${perfMeterShown() ? 'Hide' : 'Show'}</button></div>
       <div class="toggle"><span>Problem log<br><span style="color:var(--muted);font-size:13px">${readErrorLog().length ? `${readErrorLog().length} problem(s) noted on this device` : 'No problems noted'}</span></span><button class="btn" id="oErrors">Show</button></div>
+      <div class="toggle"><span>Playtest log<br><span style="color:var(--muted);font-size:13px">${playLine()}</span></span><button class="btn" id="oPlaylog">Show</button></div>
+      <h4 class="en-group">Your data</h4>
+      <div class="toggle"><span>Backup<br><span style="color:var(--muted);font-size:13px">Every player, saved game and Sprite Studio drawing in one file</span></span><span class="row" style="margin:0"><button class="btn" id="oBackup">Save file</button><button class="btn" id="oRestore">Load file</button></span></div>
       <div class="toggle"><span>Best record<br><span style="color:var(--muted);font-size:13px">${profile.best.level ? `Level ${profile.best.level} · ${lt.runs} runs played` : 'None yet'}</span></span><button class="btn" id="oReset" data-label="Reset">Reset</button></div>
       <div class="toggle"><span>Reset everything<br><span style="color:var(--muted);font-size:13px">Settings, records and the saved run</span></span><button class="btn" id="oResetAll" data-label="Reset all">Reset all</button></div>
       <p style="color:var(--muted);font-size:13px">${
@@ -790,6 +794,7 @@ export function initMenu(game: Phaser.Game): void {
         fillSkinPicker($('oSkin') as HTMLSelectElement);
         $('oPad').onclick = openPadMap;
         $('oEnemies').onclick = openEnemies;
+        $('oTest').onclick = openTesting;
         $('oErrors').onclick = openErrors;
         $('oPerf').onclick = () => {
           const on = !perfMeterShown();
@@ -822,6 +827,49 @@ export function initMenu(game: Phaser.Game): void {
     );
   }
   $('cardOptions').addEventListener('click', openOptions);
+  const regionName = (id: string) => (BALANCE.regions.list as Array<{ id: string; name: string }>).find((r) => r.id === id)?.name ?? id;
+  /**
+   * Options > Testing (src/ui/testSettings.ts): start a new run at a level and place, open every region, can't die, developer
+   * buttons. For trying out later parts of the game without playing up to them. Runs with any of them on keep no records.
+   */
+  function openTesting(): void {
+    const t = readTest();
+    const regions = BALANCE.regions.list as Array<{ id: string; name: string }>;
+    const tog = (id: string, label: string, sub: string, on: boolean) =>
+      `<div class="toggle"><span>${label}<br><span style="color:var(--muted);font-size:13px">${sub}</span></span><button class="btn" id="${id}" aria-pressed="${on}">${on ? 'On' : 'Off'}</button></div>`;
+    openPanel(
+      `<h3>Testing</h3>
+      <p style="color:var(--muted);font-size:13px">For trying later parts of the game. These apply to the next <b>new</b> run (not Continue), for every player on this device. Runs played with any of them on keep no records. A test run is saved in the creature's current save slot like any run: use an empty slot (Saved games) to keep a real game safe.</p>
+      <div class="toggle"><span>Start at level<br><span style="color:var(--muted);font-size:13px">Crabs below it count as beaten</span></span><select id="tLevel" aria-label="Start at level">${TEST_LEVELS.map((l) => `<option value="${l}"${l === t.startLevel ? ' selected' : ''}>${l === 1 ? 'Level 1 (normal)' : `Level ${l}`}</option>`).join('')}</select></div>
+      <div class="toggle"><span>Start in<br><span style="color:var(--muted);font-size:13px">Land creatures start on an island there</span></span><select id="tRegion" aria-label="Start in"><option value="">The normal start</option>${regions.map((r) => `<option value="${r.id}"${r.id === t.region ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>
+      ${tog('tOpen', 'Open every region', 'All gates between regions start broken', t.openAll)}
+      ${tog('tNoDeath', "Can't die", 'A hit that would end the run heals you instead', t.noDeath)}
+      ${tog('tDev', 'Developer buttons', 'GROW +1 and TUNE in the game (also with the ?dev=1 link)', t.devButtons)}
+      <div class="row"><button class="btn" id="tOff">Turn all off</button><button class="btn btn-play" id="tPlay">Play a test run</button><button class="btn" id="tBack">Back</button></div>`,
+      () => {
+        const save = () => writeTest(t);
+        ($('tLevel') as HTMLSelectElement).onchange = (e) => { t.startLevel = Number((e.target as HTMLSelectElement).value); save(); };
+        ($('tRegion') as HTMLSelectElement).onchange = (e) => { t.region = (e.target as HTMLSelectElement).value; save(); };
+        const flip = (id: string, key: 'openAll' | 'noDeath' | 'devButtons') => {
+          $(id).onclick = () => {
+            t[key] = !t[key];
+            $(id).textContent = t[key] ? 'On' : 'Off';
+            $(id).setAttribute('aria-pressed', String(t[key]));
+            save();
+          };
+        };
+        flip('tOpen', 'openAll');
+        flip('tNoDeath', 'noDeath');
+        flip('tDev', 'devButtons');
+        $('tOff').onclick = () => { writeTest({ startLevel: 1, region: '', openAll: false, noDeath: false, devButtons: false }); openTesting(); };
+        $('tBack').onclick = openOptions;
+        $('tPlay').onclick = () => {
+          closePanel();
+          $('btnPlay').click();
+        };
+      },
+    );
+  }
   function playLine(): string {
     const s = summarize(readPlayLog());
     return s.runs ? `${s.runs} runs, ${s.minutes} min, best level ${s.bestLevel}` : 'Every run on this device, for playtests (never sent anywhere)';
