@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="icon" href="data:," />
     <title>Creature Evolution</title>
@@ -29,7 +29,8 @@
         color-scheme: dark;
       }
       html, body { margin: 0; padding: 0; height: 100%; background: var(--deep); overflow: hidden; touch-action: none; }
-      #game { width: 100vw; height: 100vh; }
+      /* 100dvh = the part of the screen the browser is not covering (Android's bottom bar included); 100vh is the fallback. */
+      #game { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh; }
       #tuning {
         position: fixed; top: 8px; right: 8px; z-index: 10; display: none;
         background: rgba(8, 24, 40, 0.88); color: #dff1ff; font: 12px/1.4 system-ui, sans-serif;
@@ -45,6 +46,9 @@
         color: var(--ink); font: 15px/1.45 var(--font-body);
         background: linear-gradient(180deg, rgba(6, 26, 44, 0.15) 0%, rgba(6, 26, 44, 0.55) 45%, rgba(4, 16, 28, 0.94) 100%);
         -webkit-user-select: none; user-select: none; touch-action: manipulation;
+        /* Keep menus clear of notches and a bottom bar the browser draws over the page. */
+        padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+        box-sizing: border-box;
       }
       .overlay.open { display: block; }
       .home-inner { min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 18px; padding: 28px 16px 36px; box-sizing: border-box; }

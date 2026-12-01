@@ -395,6 +395,13 @@ Never load anything from another site at runtime (the offline test checks it). O
 `ce.*` and `spritestudio*` key (saves keep their checksums; not the problem log) as `creature-evolution-backup-<date>.json`;
 Load file checks it (`parseBackup`), asks, replaces those keys and reloads. E2E: `offline.mjs`; unit: `tests/backup.test.ts`.
 
+## Screen fit on Android and notches (Nov 30, `src/ui/safeArea.ts`)
+`#game` is `100dvh` tall (the part of the screen the browser is not covering; `100vh` fallback), the viewport meta has
+`viewport-fit=cover`, and `main.ts` refits the game on `visualViewport` resize and rotation. `safeBottom()` reads
+`env(safe-area-inset-bottom)` through a hidden probe (`.safe-probe`); `HudScene.layout` lifts the joystick, EAT, sprint, ability
+buttons and the help line above it, so Android's bottom bar or gesture bar never covers them. Overlays pad by all four insets.
+E2E: `touch_layout.mjs` (pads the probe to fake a bar).
+
 ## Players and save slots (`SaveManager`, home screen "Playing as" chip and Saved games)
 Up to `MAX_PLAYERS` (4) players share a device (`ce.save.players`: list + active one). Each player has their own profile
 (settings incl. picked hero, records, lifetime; player 1 keeps `ce.save.profile`, others `ce.save.profile.pN`) and, for

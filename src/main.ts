@@ -59,6 +59,11 @@ const game = new Phaser.Game({
 
 initMenu(game);
 
+// Android browsers show and hide their toolbars without always firing a window resize: follow the visible area.
+const refit = () => game.scale.refresh();
+window.visualViewport?.addEventListener('resize', refit);
+window.addEventListener('orientationchange', () => setTimeout(refit, 300));
+
 // Handy for debugging from the browser console.
 (window as unknown as { game: Phaser.Game }).game = game;
 
