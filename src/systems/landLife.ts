@@ -17,6 +17,18 @@ export interface CritterKind {
   radius: number;
   /** Island looks it lives on. */
   styles: string[];
+  /** Fights back (Wild Boar, Monitor Lizard): charges a hunter that comes close and hurts it. */
+  hostile?: boolean;
+  /** Bites to beat it (hostile only). */
+  hp?: number;
+  /** Share of the player's max health a hit takes. */
+  damage?: number;
+  aggroRadius?: number;
+  chargeSpeed?: number;
+  /** Seconds it snorts before charging (the warning). */
+  windup?: number;
+  /** Only on runs at least this many blocks long (one per run). */
+  minSpanBlocks?: number;
 }
 
 export interface LandLifeConfig {
@@ -30,6 +42,7 @@ export interface LandLifeConfig {
   fleeRadius: number;
   /** An eaten critter comes back after this many seconds (when off screen). */
   respawnSeconds: number;
+  pounce: { speedX: number; speedY: number; seconds: number; damage: number };
   air: {
     /** One spot about every `spacing` px across the sea. */
     spacing: number;
@@ -81,9 +94,47 @@ export function crittersFor(span: WalkSpan, cfg: LandLifeConfig, tile: number): 
   return Math.min(cfg.maxPerSpan, Math.max(1, Math.floor(blocks / cfg.blocksPerCritter)));
 }
 
-/** Which kinds live on a style (in config order). */
+/** Which harmless kinds live on a style (in config order). */
 export function kindsFor(style: string, cfg: LandLifeConfig): string[] {
-  return Object.keys(cfg.kinds).filter((k) => cfg.kinds[k].styles.includes(style));
+  return Object.keys(cfg.kinds).filter((k) => !cfg.kinds[k].hostile && cfg.kinds[k].styles.includes(style));
+}
+
+/** Which fighters can live on this run (style and length). */
+export function hostilesFor(span: WalkSpan, cfg: LandLifeConfig, tile: number): string[] {
+  const blocks = Math.round((span.x1 - span.x0) / tile);
+  return Object.keys(cfg.kinds).filter((k) => {
+    const kd = cfg.kinds[k];
+    return kd.hostile && kd.styles.includes(span.style) && blocks >= (kd.minSpanBlocks ?? 8);
+  });
+}
+
+export type FighterMode = 'idle' | 'windup' | 'charge' | 'rest';
+
+/**
+ * A fighter's mood: idle (wanders), windup (it saw the hunter on its run: stops and snorts for `windup` s), charge (runs at it
+ * at `chargeSpeed`), rest (after a hit or a charge to the end of its run, it backs off for a while). Returns the next mode, its
+ * timer and how far to move this step (signed px).
+ */
+export function fighterStep(
+  mode: FighterMode,
+  t: number,
+  x: number,
+  span: WalkSpan,
+  kind: CritterKind,
+  hunter: { x: number; y: number; onLand: boolean } | null,
+  dt: number,
+): { mode: FighterMode; t: number; move: number; dir: number } {
+  const sees = !!hunter && hunter.onLand && Math.abs(hunter.y - span.y) < 90 && Math.abs(hunter.x - x) < (kind.aggroRadius ?? 250);
+  const dir = hunter && hunter.x < x ? -1 : 1;
+  t -= dt;
+  if (mode === 'idle') return sees ? { mode: 'windup', t: kind.windup ?? 0.5, move: 0, dir } : { mode, t, move: 0, dir: 0 };
+  if (mode === 'windup') return t > 0 ? { mode, t, move: 0, dir } : { mode: 'charge', t: 2.5, move: 0, dir };
+  if (mode === 'charge') {
+    if (t <= 0 || !sees) return { mode: 'rest', t: 1.2, move: 0, dir };
+    return { mode, t, move: dir * (kind.chargeSpeed ?? 200) * dt, dir };
+  }
+  // rest
+  return t > 0 ? { mode, t, move: 0, dir: 0 } : { mode: 'idle', t: 0, move: 0, dir: 0 };
 }
 
 export interface CritterState {

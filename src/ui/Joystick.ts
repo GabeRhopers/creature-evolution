@@ -133,10 +133,14 @@ export class Joystick {
         if (this.lit) this.drawPad('');
         return;
       }
-      // Snap to the 8 arrows (45-degree steps), full strength, a unit direction.
-      const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
-      const ux = Math.abs(Math.cos(a)) < 1e-6 ? 0 : Math.cos(a);
-      const uy = Math.abs(Math.sin(a)) < 1e-6 ? 0 : Math.sin(a);
+      // Snap to the 8 arrows at full strength, a unit direction. Straight arrows get 60-degree slices and diagonals 30, so a
+      // thumb drifting a little up while walking stays "right" (an up-diagonal jumps).
+      const len = Math.hypot(dx, dy);
+      const sx = Math.abs(dy / len) < 0.5 ? Math.sign(dx) : Math.abs(dx / len) < 0.5 ? 0 : Math.sign(dx);
+      const sy = Math.abs(dx / len) < 0.5 ? Math.sign(dy) : Math.abs(dy / len) < 0.5 ? 0 : Math.sign(dy);
+      const n = Math.hypot(sx, sy) || 1;
+      const ux = sx / n;
+      const uy = sy / n;
       this.x = ux;
       this.y = uy;
       this.strength = 1;

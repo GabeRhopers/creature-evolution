@@ -9,6 +9,42 @@ const PAL: Record<string, string> = {
 const OUTLINE = '#181425';
 
 const CRITTERS: Record<string, string[][]> = {
+  boar: [
+    [
+      '..TTTTTTTT......',
+      '.TTTTTTTTTTT....',
+      'TTTTTTTTTTTTTKT.',
+      'TTTTTTTTTTTTTTTP',
+      'TTTTTTTTTTTTTTWP',
+      '.TTTTTTTTTTTTTW.',
+      '..T.T....T.T....',
+      '..K.K....K.K....',
+    ],
+    [
+      '..TTTTTTTT......',
+      '.TTTTTTTTTTT....',
+      'TTTTTTTTTTTTTKT.',
+      'TTTTTTTTTTTTTTTP',
+      'TTTTTTTTTTTTTTWP',
+      '.TTTTTTTTTTTTTW.',
+      '...T.T..T.T.....',
+      '...K.K..K.K.....',
+    ],
+  ],
+  monitor: [
+    [
+      '...........NNNN..',
+      '....NNNNNNNNNKNNN',
+      'NNNNNgNNNgNNNNNR.',
+      '...NN..N..NN.....',
+    ],
+    [
+      '...........NNNN..',
+      '....NNNNNNNNNKNNN',
+      'NNNNNgNNNgNNNNN..',
+      '..NN...NN...NN...',
+    ],
+  ],
   chicken: [
     [
       '......RR..',
