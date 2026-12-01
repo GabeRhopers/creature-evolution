@@ -170,6 +170,10 @@ export interface HeroDef {
 export interface LandHero {
   walkSpeed: number;
   jumpSpeed: number;
+  /** Gravity out of the water (px/s^2): heavier than a leaping fish's, so a jump is a quick hop. */
+  gravity: number;
+  /** Fastest sideways speed in the air (px/s): a lunge or a run never flings it across the sea. */
+  airSpeedMax: number;
   breathSeconds: number;
   breathRefill: number;
   drownDamagePerSecond: number;

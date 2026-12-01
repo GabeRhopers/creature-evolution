@@ -41,6 +41,15 @@ await p.keyboard.down('ArrowUp');
 ok(await waitFor(() => window.game.scene.getScene('Game').landState === 'air', 10000), 'up jumps');
 await p.keyboard.up('ArrowUp');
 ok(await waitFor(() => window.game.scene.getScene('Game').landState === 'land', 20000), 'and it lands again');
+// Holding up (and up + right with sprint, like a joystick tilted up) jumps once, never over and over.
+await G(() => { window.__jumps = 0; const g = window.game.scene.getScene('Game'); let was = g.landState; g.events.on('postupdate', () => { if (was === 'land' && g.landState === 'air') window.__jumps++; was = g.landState; }); });
+await p.keyboard.down('ArrowUp'); await p.keyboard.down('ArrowRight'); await p.keyboard.down('Shift');
+await waitFor(() => window.__jumps >= 1, 10000);
+await waitFor(() => window.game.scene.getScene('Game').landState === 'land', 20000);
+await p.waitForTimeout(2500);
+const jumps = await G(() => window.__jumps);
+await p.keyboard.up('Shift'); await p.keyboard.up('ArrowRight'); await p.keyboard.up('ArrowUp');
+ok(jumps === 1, `holding up jumps once, then it walks (${jumps} jumps)`);
 if (shots) await p.screenshot({ path: `${shots}/raptor_jump.png` });
 
 // Into the sea: it holds its breath (the HUD counts down), then loses health.
