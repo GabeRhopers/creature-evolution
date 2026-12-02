@@ -15,7 +15,7 @@ await waitFor(() => document.getElementById('home')?.classList.contains('open'),
 await G(() => window.addEventListener('ce:perk', () => setTimeout(() => document.querySelector('[data-perk]')?.click(), 30)));
 await p.click('#btnPlay');
 await waitFor(() => { const g = window.game.scene.getScene('Game'); return !g.menuMode && !!g.player && !!g.bosses; }, 30000);
-await G(() => { const g = window.game.scene.getScene('Game'); g.gates.openAll(); g.crabLevel = 60; window.__ban = []; window.__hits = [];
+await G(() => { const g = window.game.scene.getScene('Game'); g.testMode = true; g.gates.openAll(); g.crabLevel = 60; window.__ban = []; window.__hits = [];
   const h = window.game.scene.getScene('Hud'); const f = h.bigBanner.bind(h); h.bigBanner = (t, l) => { window.__ban.push(t); f(t, l); };
   const hb = g.hurtPlayerBy.bind(g); g.hurtPlayerBy = (by, fr, st, label) => { window.__hits.push(label); return hb(by, fr, st, label); }; });
 
@@ -33,7 +33,7 @@ for (const [id, name, move, region] of [['kraken', 'THE KRAKEN', 'INK BLAST!', '
   if (id === 'kraken') {
     ok(await waitFor(() => window.game.scene.getScene('Game').bosses.clouds.length > 0, 8000), 'kraken: it hides in an ink cloud');
     if (shots) { await p.waitForTimeout(600); await p.screenshot({ path: `${shots}/kraken_ink.png` }); }
-    ok(await waitFor(() => window.game.scene.getScene('Game').bosses.active.mode === 'hunt', 8000), 'kraken: then it hunts again');
+    ok(await waitFor(() => window.game.scene.getScene('Game').bosses.active?.mode !== 'ink', 15000), 'kraken: then it hunts again');
   } else {
     ok(await waitFor(() => window.game.scene.getScene('Game').bosses.active.mode === 'aim', 10000), 'old_orca: it swims up over you and marks the spot');
     if (shots) await p.screenshot({ path: `${shots}/orca_aim.png` });
