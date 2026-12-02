@@ -1207,7 +1207,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       runTime: this.runTime,
       stats: { ...this.stats },
       crabLevel: this.crabLevel,
-      bosses: this.bossesBeaten.length,
+      bosses: this.bossesBeaten.filter((b) => b !== 'summit').length,
       regions: this.facts.regions.size,
       hero: this.player.species.id,
     };
@@ -1528,14 +1528,18 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       popup: (t, x, y, color) => this.hud.popup(t, x, y, false, color),
       onLand: () => !this.menuMode && !this.dead && this.landState !== 'water',
       hurt: (share, fromX, name) => this.landHit(share, fromX, name),
+      summitDone: () => this.bossesBeaten.includes('summit'),
       found: (share, x, y, text, big) => {
         const p = this.player;
-        this.grantXp(Math.max(1, Math.round(p.xpNeeded * share)));
+        if (!(big && this.bossesBeaten.includes('summit'))) this.grantXp(Math.max(1, Math.round(p.xpNeeded * share)));
         this.hud.popup(text, x, y - 20, big, '#fee761');
         this.burst(x, y, big ? 30 : 12);
         if (big) {
+          // The summit (v2, Dec 2): once per run (kept in the save with the bosses as 'summit'), it also gives a free perk.
           this.sfx.levelUp();
-          this.hud.bigBanner('SUMMIT!', 'You climbed the Trench Mountain. Look how far the sea goes!');
+          this.hud.bigBanner('SUMMIT!', 'You climbed the Trench Mountain! A free perk for the climb.');
+          if (!this.bossesBeaten.includes('summit')) this.bossesBeaten.push('summit');
+          this.checkPerks();
         } else this.sfx.nibble();
       },
       eat: (share, x, y, name) => {
@@ -1669,7 +1673,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   /** Offer a perk choice if one is earned (not in test swims; the bot picks at random). */
   checkPerks(): void {
     if (this.menuMode || this.dead || this.testMode || this.perkPending) return;
-    if (perksOwed(this.player.level, this.perks.length, bossPerks(this.bossesBeaten, BALANCE.bosses.list as unknown as BossDef[])) <= 0) return;
+    if (perksOwed(this.player.level, this.perks.length, bossPerks(this.bossesBeaten, BALANCE.bosses.list as unknown as BossDef[]) + (this.bossesBeaten.includes('summit') ? 1 : 0)) <= 0) return;
     const options = offerPerks();
     if (BOT_MODE) return this.choosePerk(options[0].id);
     this.perkPending = true;

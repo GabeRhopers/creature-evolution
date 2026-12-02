@@ -32,7 +32,8 @@ for (let calm = 0, t = 0; calm < 1500 && t < 30000; t += 250) { await p.waitForT
 const x0 = await G(() => window.game.scene.getScene('Game').player.x);
 await p.keyboard.down('ArrowRight');
 const walking = await waitFor(() => { const g = window.game.scene.getScene('Game'), pl = g.player; return (pl.skinFrames.walk ?? []).includes(pl.frame.name); }, 8000);
-await p.waitForTimeout(800);
+// Keep walking until it has really moved (a slow machine draws few frames).
+await waitFor((x0) => window.game.scene.getScene('Game').player.x > x0 + 40, 8000, x0);
 if (shots) await p.screenshot({ path: `${shots}/elder_walk.png` });
 await p.keyboard.up('ArrowRight');
 const x1 = await G(() => window.game.scene.getScene('Game').player.x);
