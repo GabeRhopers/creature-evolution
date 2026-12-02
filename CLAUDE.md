@@ -102,6 +102,11 @@ idle and rest = the new idle (seedVersion 4, hatchling 6; `VERSIONS` in `egg_hat
 belly, pink mouth), turns every pose to face right and writes `elder_croc-*.json` (framework `elder_croc`, 100x56 canvas, same
 art for all stages; hatchling by `egg_hatchling.py`). Walk = swim (`move`; its first frame is `idle` and `rest`), bite =
 `attack`, the standing poses = the level-up roar (`celebrate`), the first hurt pose = `damage`.
+**CI speed (Dec 2)**: browser suites run in 13 shards balanced by measured time (about 7-9 min each; put a new suite in a
+short shard). The `test` job builds once and uploads `dist`; shards download it (no rebuild). A suite that fails is rerun once by
+itself and only fails the shard if it fails again (a pass on retry prints a "flaky" warning: fix it). Every suite still blocks
+the merge. GameScene also looks every 2 s for an owed perk (`perkCheckIn`). If GitHub drops a push event (outages), the next
+merge to main deploys everything.
 **Trench Mountain v2 (Dec 2, v0.86)**: `tools/islands/make_mountain.py` now builds 104 x 43 (42 rows above the sea, the sky
 goes to 1400): ledges every 4 rows, a cave on the left side (rows 24-26, floor on the row-27 step) into a hidden room in the rock
 (semi shelf on row 24, gems), secret sky ledges off the right side (from row 14 up) and the lower left, 23 gems. The summit gives
