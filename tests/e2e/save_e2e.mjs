@@ -39,9 +39,12 @@ await p.click('#pResume'); await p.waitForTimeout(300);
 // corrupt main slot -> backup used with a notice
 await G(()=>window.game.scene.getScene('Game').goHome()); await p.waitForTimeout(600);
 await G(()=>{const k='ce.save.run.p1.crocodile.1'; localStorage.setItem(k, localStorage.getItem(k).slice(0,30));});
-await p.reload(); await p.waitForTimeout(3500);
-ok(!(await G(()=>document.getElementById('btnContinue').hidden)), 'damaged save falls back to backup');
-ok(await G(()=>document.getElementById('notice').classList.contains('open')), 'player told about the damaged save');
+await p.reload();
+// Slow machines: wait for the home screen (and its notice) instead of a fixed time.
+const until = async (f, ms=30000)=>{ for (let t=0; t<ms; t+=150) { if (await G(f).catch(()=>false)) return true; await p.waitForTimeout(150); } return false; };
+await until(()=>document.getElementById('home')?.classList.contains('open'));
+ok(await until(()=>!document.getElementById('btnContinue').hidden, 10000), 'damaged save falls back to backup');
+ok(await until(()=>document.getElementById('notice').classList.contains('open'), 10000), 'player told about the damaged save');
 // error safety net
 await p.click('#noticeClose'); await p.click('#btnContinue'); await p.waitForTimeout(500);
 await G(()=>setTimeout(()=>{throw new Error('test boom')},0)); await p.waitForTimeout(500);
