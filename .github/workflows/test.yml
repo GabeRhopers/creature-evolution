@@ -39,16 +39,32 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - shard: saves
-            suites: stages framework roundtrip save_e2e perks slots studio_save sargasso test_options
-          - shard: heroes
-            suites: mosa shark fang elder skins spino raptor raptor_touch land_life elder_land bosses_more
-          - shard: creatures and fights
-            suites: crab enemies creatures tides stomach areas enemy_settings hud spawn_factors trench crowd kelp bite_timeline fisher
+          # Balanced by measured time (Dec 2, from the CI logs): about 7-9 minutes of suites each, so the whole run takes
+          # about 12 minutes instead of 27 (the slowest shard sets the pace). When adding a suite, put it in a short shard.
+          - shard: saves 1
+            suites: slots studio_save framework
+          - shard: saves 2
+            suites: save_e2e stages
+          - shard: saves 3
+            suites: roundtrip perks
+          - shard: saves 4
+            suites: sargasso test_options mosa elder
+          - shard: heroes 1
+            suites: fang skins shark
+          - shard: heroes 2
+            suites: spino raptor raptor_touch land_life elder_land bosses_more
+          - shard: creatures 1
+            suites: crab enemy_settings enemies
+          - shard: creatures 2
+            suites: hud creatures areas tides kelp
+          - shard: creatures 3
+            suites: fisher crowd bite_timeline stomach spawn_factors trench
+          - shard: world 1
+            suites: playlog perf boss
+          - shard: world 2
+            suites: coach offline region_twists nest
           - shard: controls
             suites: gamepad pad_map studio_game studio_restore daynight music gates touch_layout
-          - shard: world
-            suites: region_twists boss offline perf coach playlog nest
           - shard: sea and map
             suites: terrain world land islands structures map map_edit mountain
     steps:
