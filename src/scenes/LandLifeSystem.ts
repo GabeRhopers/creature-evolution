@@ -46,6 +46,8 @@ export interface LandLifeHost {
   popup(text: string, x: number, y: number, color: string): void;
   /** The player stands on land (fighters only charge then). */
   onLand(): boolean;
+  /** The summit was already reached this run (its flag shows gold and gives nothing again). */
+  summitDone: () => boolean;
   /** A find picked up (a gem or the summit): XP share of a level, a message. */
   found(xpShare: number, x: number, y: number, text: string, big: boolean): void;
 }
@@ -189,6 +191,7 @@ export class LandLifeSystem {
       f.taken = true;
       if (f.summit) {
         f.img.setTint(0xfee761);
+        if (this.host.summitDone()) continue;
         this.host.found(fc.summitXpShare, f.x, f.y, 'SUMMIT!', true);
       } else {
         f.img.setVisible(false);

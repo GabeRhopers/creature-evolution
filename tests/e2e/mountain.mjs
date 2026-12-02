@@ -60,6 +60,12 @@ await G(() => { const g = window.game.scene.getScene('Game'), f = g.landLife.fin
 ok(await waitFor(() => window.game.scene.getScene('Game').landLife.finds.some((k) => k.summit && k.taken), 6000), 'reaching the summit flag counts');
 const after = await G(() => window.game.scene.getScene('Game').player.xp + window.game.scene.getScene('Game').player.level * 1e6);
 ok(after > before, 'gems and the summit give XP');
+// v2: the summit gives a free perk once, an achievement, and is remembered for the run.
+ok(await G(() => window.game.scene.getScene('Game').bossesBeaten.includes('summit')), 'the summit is remembered for this run');
+ok(await waitFor(() => window.game.scene.getScene('Game').perks.length >= 1 && !window.game.scene.getScene('Game').perkPending, 8000), 'the summit gives a free perk');
+// v2: the tunnel's hidden room and the secret sky ledges.
+const v2 = await G(() => { const isl = window.game.scene.getScene('Game').terrain.islands.list.find((i) => i.shape === 'mountain'); return { rows: isl.rows, gems: isl.gems.length, semis: isl.semi.flat().filter(Boolean).length }; });
+ok(v2.gems >= 20 && v2.semis >= 70, `v2: more gems and ledges, a hidden room and secret sky ledges ${JSON.stringify(v2)}`);
 await p.waitForTimeout(800);
 if (shots) await p.screenshot({ path: `${shots}/mountain_summit.png` });
 ok(errs.length === 0, 'no page errors ' + errs.join(' | '));

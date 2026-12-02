@@ -133,7 +133,8 @@ export function clampToBox(x: number, y: number, r: number, b: Box): { x: number
 /** Bosses beaten in a saved run (unknown ids dropped; older saves have none). */
 export function beatenFromSave(saved: string[] | undefined, all: BossDef[]): string[] {
   if (!Array.isArray(saved)) return [];
-  const ids = new Set(all.map((b) => b.id));
+  // 'summit' rides along: the Trench Mountain's top, reached this run (it gives a perk once).
+  const ids = new Set([...all.map((b) => b.id), 'summit']);
   return saved.filter((id) => ids.has(id));
 }
 
