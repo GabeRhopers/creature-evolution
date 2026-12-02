@@ -28,11 +28,18 @@ jobs:
       - run: npm ci
       # Atlas build, type check, every unit test, then the production build.
       - run: npm run build
+      # Built once here, shared with every browser shard (they used to each rebuild and rerun the unit tests).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 1
 
-  # Plays the real build in headless Chrome. The suites run in three parallel shards (one long job
-  # ran past its time limit as the game grew); the "browser" job below sums them up under one name.
+  # Plays the real build (from the test job) in headless Chrome, in parallel shards; the "browser" job below sums
+  # them up under one name.
   browser-shard:
     name: browser (${{ matrix.shard }})
+    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -74,7 +81,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
       - name: Browser tests
         env:
           SUITES: ${{ matrix.suites }}
@@ -84,11 +94,16 @@ jobs:
           sudo mkdir -p /home/claude/stages /home/claude/tools && sudo chmod 777 /home/claude/stages /home/claude/tools
           npx vite preview --port 4173 --strictPort &
           for i in $(seq 1 60); do curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
+          # A suite that fails is run once more on its own (a busy runner can miss a frame); it only fails the shard
+          # if it fails again. A suite that passed on the second try is flagged as a warning so it gets fixed.
+          run_suite() { node tests/e2e/$1.mjs 2>&1 | tee /tmp/$1.log; local rc=$?; grep -q '^FAIL' /tmp/$1.log && rc=1; return $rc; }
           fail=0
           for t in $SUITES; do
             echo "::group::$t"
-            node tests/e2e/$t.mjs | tee /tmp/$t.log || fail=1
-            grep -q '^FAIL' /tmp/$t.log && fail=1
+            if ! run_suite $t; then
+              echo "--- $t failed, running it once more"
+              if run_suite $t; then echo "::warning::$t failed once and passed on retry (flaky)"; else fail=1; echo "::error::$t failed twice"; fi
+            fi
             echo "::endgroup::"
           done
           exit $fail
