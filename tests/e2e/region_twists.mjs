@@ -14,7 +14,8 @@ await waitFor(()=>document.getElementById('home')?.classList.contains('open'), 2
 await G(()=>window.addEventListener('ce:perk',()=>setTimeout(()=>document.querySelector('[data-perk]')?.click(),30)));
 await p.click('#btnPlay');
 await waitFor(()=>{const g=window.game.scene.getScene('Game'); return !g.menuMode && !!g.player && !!g.gates;}, 15000);
-await G(()=>{const g=window.game.scene.getScene('Game'); g.gates.openAll(); g.player.setLevel(15); const h=window.game.scene.getScene('Hud'); window.__area=[]; const f=h.areaBanner.bind(h); h.areaBanner=(n,hint)=>{window.__area.push([n,hint]); f(n,hint);};});
+// Test mode: no perk offers at all (a perk picked between two readings changes speed and hunger), then level 15.
+await G(()=>{const g=window.game.scene.getScene('Game'); g.testMode = true; g.gates.openAll(); g.player.setLevel(15); const h=window.game.scene.getScene('Hud'); window.__area=[]; const f=h.areaBanner.bind(h); h.areaBanner=(n,hint)=>{window.__area.push([n,hint]); f(n,hint);};});
 
 // Perks change speed and hunger too: wait until every perk earned by level 15 is picked (none pending for 1.5 s).
 for (let calm=0, t=0; calm<1500 && t<30000; t+=250) { await p.waitForTimeout(250); calm = (await G(()=>!window.game.scene.getScene('Game').perkPending && !document.querySelector('[data-perk]'))) ? calm+250 : 0; }
