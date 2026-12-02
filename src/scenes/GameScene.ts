@@ -425,10 +425,18 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   frameErrors = 0;
   private loggedErrors = new Set<string>();
 
+  /** Seconds to the next look for an owed perk (a safety net: one check after loading could be missed). */
+  private perkCheckIn = 2;
   update(time: number, deltaMs: number): void {
     if (!this.runStartLevel && !this.menuMode && this.player) this.runStartLevel = this.player.level;
     try {
       this.step(time, deltaMs);
+      // Every 2 s, offer a pick you are owed but were not offered (closed the app while choosing, a missed timer).
+      this.perkCheckIn -= deltaMs / 1000;
+      if (this.perkCheckIn <= 0) {
+        this.perkCheckIn = 2;
+        if (!this.cavePrompt && !this.evolveLock) this.checkPerks();
+      }
     } catch (err) {
       // One bad frame (a rare bug in some system) must not stop the whole game loop: log it once and go on.
       this.frameErrors++;
