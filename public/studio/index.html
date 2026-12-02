@@ -65,6 +65,9 @@ main { display: grid; grid-template-columns: 64px 1fr 280px; min-height: 0; }
 .stagebar span { font-size: 12px; color: var(--muted); background: rgba(0,0,0,.4); padding: 4px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
 .side { border-left: 1px solid var(--line); padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+[hidden] { display: none !important; }
+.central { color: var(--muted); font-size: 13px; text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; }
+.central:hover { color: var(--ink); }
 .row button { flex: 1 1 auto; }
 
 /* Palette */
@@ -135,6 +138,7 @@ footer { border-top: 1px solid var(--line); padding: 8px 16px 10px; display: gri
 <header>
   <a class="backlink" id="btnBack" href="../index.html" title="Back to Creature Evolution">‹ Game</a>
   <div class="brand">Sprite Studio</div>
+  <a class="central" id="btnCentral" href="https://gaberhopers.github.io/sprite-studio/?game=ce" target="_blank" rel="noopener" title="The central Sprite Studio, shared by all games">All games ↗</a>
   <input id="projName" type="text" aria-label="Project name" value="">
   <button id="btnProjects" title="Open, create or delete projects">Projects</button>
   <button id="btnSettings" title="Canvas size">Canvas</button>
@@ -288,6 +292,7 @@ footer { border-top: 1px solid var(--line); padding: 8px 16px 10px; display: gri
 
 <div class="modal" id="modal"><div class="dialog" id="dialog"></div></div>
 <input type="file" id="fileIn" accept="image/*" hidden>
+<input type="file" id="projIn" accept=".json,application/json" hidden>
 <input type="file" id="skFile" accept="image/*" hidden>
 <script type="module">import * as SM from './skinmaker.js'; window.SkinMaker = SM; window.dispatchEvent(new Event('skinmaker'));</script>
 <div id="toast" role="status"></div>
@@ -980,7 +985,7 @@ async function openProjects() {
   const items = list.map((p) => `<div class="item"><button data-open="${p.id}">${esc(p.name || p.id)} <span class="label">${p.w}×${p.h}</span></button><button data-del="${p.id}" title="Move to trash">Delete</button></div>`).join('');
   const trashItems = trash.map((p, i) => `<div class="item"><span style="flex:1">${esc(p.name || p.id)} <span class="label">deleted ${new Date(p.deletedAt).toLocaleDateString()}</span></span><button data-untrash="${i}">Restore</button></div>`).join('');
   openModal(`<h3>Projects</h3><div class="plist">${items || '<p class="label">No saved projects yet.</p>'}</div>
-    <div class="row"><button id="npHist" ${db && S.id ? '' : 'disabled'}>History of this project</button></div>
+    <div class="row"><button id="npHist" ${db && S.id ? '' : 'disabled'}>History of this project</button><button id="npFile" title="Open a .sprite.json file from the central Sprite Studio or any other studio">Open project file…</button></div>
     <h3>New project</h3>
     <div class="row"><input type="text" id="npName" value="My character" aria-label="Name"><select id="npF" aria-label="Sprite framework">${fwOptions('default')}</select></div>
     <div class="row"><span class="label">Free size:</span><input type="number" id="npW" value="48" min="4" max="192" aria-label="Width" style="width:74px"><span class="label">×</span><input type="number" id="npH" value="24" min="4" max="192" aria-label="Height" style="width:74px"></div>
@@ -994,6 +999,7 @@ async function openProjects() {
     document.querySelectorAll('[data-untrash]').forEach((b) => b.onclick = async () => { const it = trash[+b.dataset.untrash];
       try { await restoreFromTrash(it); closeModal(); await save(); await loadProject(it.id); toast('Project restored'); } catch { toast('Could not restore right now'); } });
     $('npHist').onclick = openHistory;
+    $('npFile').onclick = () => { closeModal(); $('projIn').click(); };
     $('npGo').onclick = async () => { const w = Math.max(4, Math.min(192, +$('npW').value | 0)), h = Math.max(4, Math.min(192, +$('npH').value | 0));
       const n = $('npName').value.trim() || 'My character'; const fwName = $('npF').value; await save(); closeModal(); startNew(n, w, h, fwName); };
     $('npDup').onclick = async () => { await save(); const copyP = deserialize(serialize(P())); copyP.name = P().name + ' copy';
@@ -1324,6 +1330,30 @@ function buildSheet(scale) {
   const anims = Object.fromEntries(p.poses.map((po) => [po.name, { frames: po.frames.map((_, i) => `${po.name}_${i + 1}`), fps: po.fps }]));
   return { canvas: c, json: { frames, meta: { app: 'Sprite Studio', image: `${slug()}.png`, size: { w: c.width, h: c.height }, scale: String(scale), animations: anims } } };
 }
+/** Checks a project file (from the central Sprite Studio or any studio) before it is opened. Returns an error message or null. */
+function checkProjectFile(d) {
+  if (!d || typeof d !== 'object') return 'That file is not a Sprite Studio project.';
+  const w = d.w, h = d.h;
+  if (!Number.isInteger(w) || !Number.isInteger(h) || w < 1 || h < 1 || w > 256 || h > 256) return 'The canvas size in that file is not valid.';
+  if (!Array.isArray(d.palette) || !d.palette.length || d.palette.length > MAX_COLORS || !d.palette.every((c) => /^#[0-9a-fA-F]{6}$/.test(String(c)))) return 'The colors in that file are not valid.';
+  if (!Array.isArray(d.poses) || !d.poses.length || d.poses.length > 40) return 'That file has no poses.';
+  for (const po of d.poses) {
+    if (!po || typeof po.name !== 'string' || !Array.isArray(po.frames) || po.frames.length > SLOTS) return 'A pose in that file is not valid.';
+    for (const f of po.frames) { if (typeof f !== 'string' || f.length !== w * h) return 'A frame in that file has the wrong size.';
+      for (const c of f) if (c !== '.' && ALPH.indexOf(c) >= d.palette.length) return 'A frame in that file uses a color that is not in its palette.'; }
+  }
+  return null;
+}
+$('projIn').onchange = async () => {
+  const file = $('projIn').files[0]; $('projIn').value = ''; if (!file) return;
+  let d = null; try { d = JSON.parse(await file.text()); } catch {}
+  const err = checkProjectFile(d); if (err) { toast(err); return; }
+  await save();
+  S.id = 'p' + Date.now().toString(36); S.rev = 0; S.project = deserialize(d);
+  S.pose = 0; S.frame = 0; S.sel = null; S.float = null; S.undo = []; S.redo = []; S.color = Math.min(1, P().palette.length - 1);
+  $('projName').value = P().name; fitZoom(); S.dirty = true; changed(true);
+  toast('Project opened. Tap Try in game to use it.');
+};
 const slug = () => (P().name || 'sprite').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sprite';
 async function saveFile(filename, data) {
   if (!downloads) return false;
@@ -1341,7 +1371,7 @@ $('btnExport').onclick = () => {
       canvas.toBlob(async (blob) => { const ok = await saveFile(`${slug()}.png`, blob);
         if (ok === false) { $('exOut').innerHTML = '<p class="label">Press and hold the picture to save it.</p>'; const im = new Image(); im.src = canvas.toDataURL(); im.style.maxWidth = '100%'; im.style.imageRendering = 'pixelated'; $('exOut').appendChild(im); } }, 'image/png'); };
     $('exJson').onclick = async () => { const { json } = buildSheet(+$('exScale').value); const ok = await saveFile(`${slug()}.json`, JSON.stringify(json, null, 1)); if (ok === false) toast('Use Copy JSON instead'); };
-    $('exProj').onclick = async () => { const ok = await saveFile(`${slug()}.sprite.json`, JSON.stringify(serialize(P()))); if (ok === false) toast('Use Copy JSON instead'); };
+    $('exProj').onclick = async () => { const ok = await saveFile(`${slug()}.sprite.json`, JSON.stringify({ ...serialize(P()), game: 'ce' })); if (ok === false) toast('Use Copy JSON instead'); };
     $('exCopy').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(serialize(P()))); toast('Project JSON copied'); } catch { toast('Copy failed'); } };
   });
 };

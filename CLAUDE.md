@@ -187,6 +187,14 @@ with a direct link. `tests/e2e/studio_game.mjs` covers the whole chain. The stud
 designs and their `-vN` copies) restores one pose or the whole drawing from `studio/seeds` (with undo; a whole
 restore keeps the shipped stamp, so later shipped versions still apply).
 
+**Central Sprite Studio (Dec 2, v0.87)**: one studio for all of Rhopers' games lives in its own repo (GabeRhopers/sprite-studio,
+https://gaberhopers.github.io/sprite-studio/?game=ce; same web address as this game, so on a device it shares the `spritestudio:`
+drawings). This studio keeps working on its own (offline, Try in game) and links there ("All games" in the top bar, `#btnCentral`).
+**Open project file** (Projects dialog, `#npFile` -> `#projIn`): opens a `.sprite.json` from any studio as a new project after
+`checkProjectFile` (canvas 1-256, hex palette, frames of w*h chars in the palette, at most 5 frames a pose); Export > Project file
+tags `game: 'ce'`. CSS `[hidden]` now really hides (the Jaws row showed on every pose). Keep these in step with the central copy.
+E2E: `studio_import.mjs`.
+
 **New skin** (`public/studio/skinmaker.js`, a plain ES module the studio page loads as `window.SkinMaker`; pure, unit tested
 in `tests/skinmaker.test.ts`): a new look for a hero, from a picture or as a color version, all three stages. The browser
 version of what `convert_elder.py` and `egg_hatchling.py` do: background = transparent, or the most common border color, but

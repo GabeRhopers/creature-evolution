@@ -42,7 +42,7 @@ jobs:
           # Balanced by measured time (Dec 2, from the CI logs): about 7-9 minutes of suites each, so the whole run takes
           # about 12 minutes instead of 27 (the slowest shard sets the pace). When adding a suite, put it in a short shard.
           - shard: saves 1
-            suites: slots studio_save framework
+            suites: slots studio_save framework studio_import
           - shard: saves 2
             suites: save_e2e stages
           - shard: saves 3
