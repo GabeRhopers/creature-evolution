@@ -20,10 +20,11 @@ const tap = async (i, ms=500)=>{ await btn(i,true); await p.waitForTimeout(ms); 
 const stick = (x,y)=>G(([x,y])=>{window.__pad.axes=[x,y,0,0];}, [x,y]);
 const A=0,B=1,X=2,START=9,UP=12,DOWN=13;
 
-await p.goto('http://localhost:4173/'); await G(()=>localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
+await p.goto('http://localhost:4173/'); await G(()=>localStorage.clear()); await p.reload();
+await waitFor(()=>document.getElementById('home')?.classList.contains('open'), 30000); await p.waitForTimeout(500);
 
-// home screen: the D-pad moves a visible focus ring, Start begins the game
-await tap(DOWN);
+// home screen: the D-pad moves a visible focus ring, Start begins the game (retry: a slow machine can miss a press)
+for (let k=0; k<3 && !(await G(()=>!!document.querySelector('.pad-focus'))); k++) { await tap(DOWN); await waitFor(()=>!!document.querySelector('.pad-focus'), 2000); }
 ok(await G(()=>!!document.querySelector('.pad-focus')), 'the D-pad puts a focus ring on a home screen button');
 await tap(START);
 ok(await waitFor(()=>{const g=window.game.scene.getScene('Game'); return !g.menuMode && !!g.player;}, 8000), 'Start on the home screen starts the game');

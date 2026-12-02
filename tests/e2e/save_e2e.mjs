@@ -37,8 +37,13 @@ ok(await G(()=>window.game.scene.isPaused('Game')), 'hiding the tab pauses');
 await G(()=>{Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true}); document.dispatchEvent(new Event('visibilitychange'));});
 await p.click('#pResume'); await p.waitForTimeout(300);
 // corrupt main slot -> backup used with a notice
-await G(()=>window.game.scene.getScene('Game').goHome()); await p.waitForTimeout(600);
-await G(()=>{const k='ce.save.run.p1.crocodile.1'; localStorage.setItem(k, localStorage.getItem(k).slice(0,30));});
+await G(()=>window.game.scene.getScene('Game').goHome());
+// Wait until the game is really home (its last save written) before damaging the save.
+for (let t=0; t<20000 && !(await G(()=>document.getElementById('home')?.classList.contains('open') && window.game.scene.getScene('Game').menuMode)); t+=150) await p.waitForTimeout(150);
+await p.waitForTimeout(1000);
+// Damage it, and again on the way out: the game also saves when the page goes away, which would undo the damage.
+await G(()=>{const k='ce.save.run.p1.crocodile.1'; const bad=localStorage.getItem(k).slice(0,30); localStorage.setItem(k, bad);
+  for (const ev of ['visibilitychange','pagehide','beforeunload']) window.addEventListener(ev, ()=>localStorage.setItem(k, bad));});
 await p.reload();
 // Slow machines: wait for the home screen (and its notice) instead of a fixed time.
 const until = async (f, ms=30000)=>{ for (let t=0; t<ms; t+=150) { if (await G(f).catch(()=>false)) return true; await p.waitForTimeout(150); } return false; };
