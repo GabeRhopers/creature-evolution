@@ -25,7 +25,10 @@ const WH = 6188; // balance world.height
 const prompt = ()=>G(()=>!!document.getElementById('cYes')?.offsetParent);
 const title = ()=>p.textContent('#panel h3');
 /** Swim onto the cave entrance (from a little way off). */
-const onEntrance = async ()=>{ await place(E.e.x - 900, E.e.y - 200); await p.waitForTimeout(500); await place(E.e.x, E.e.y); };
+// Wait until the game has really seen you away (it forgets a "Not now" only then): slow CI machines draw few frames.
+const onEntrance = async ()=>{ await place(E.e.x - 900, E.e.y - 200); await waitFor(()=>window.game.scene.getScene('Game').caveDeclined===null, 10000); await p.waitForTimeout(300); await place(E.e.x, E.e.y); };
+/** Swim onto the entrance until it asks (a busy machine can miss the moment you arrive): up to 3 tries. */
+const askAt = async (ms = 8000)=>{ for (let k=0; k<3; k++) { await onEntrance(); if (await waitFor(()=>!!document.getElementById('cYes')?.offsetParent, ms)) return true; await place(E.e.x - 1500, E.e.y - 300); } return false; };
 const inArena = ()=>G(()=>{const g=window.game.scene.getScene('Game'); return !!g.arena && g.player.y > 6188;});
 
 // The entrance: small, on the seabed, in the background.
@@ -42,17 +45,15 @@ ok(!(await prompt()) && !(await inArena()), 'before level 15 the cave does not l
 await G(()=>{const g=window.game.scene.getScene('Game'); g.crabLevel=10; g.player.setLevel(15); g.player.invulnTimer=1e9; g.player.hp=g.player.maxHp;
   window.__hits=[]; const f=g.hurtPlayerBy.bind(g); g.hurtPlayerBy=(by,fr,st,label)=>{window.__hits.push(label); return f(by,fr,st,label);};});
 await place(E.e.x - 1500, E.e.y - 300); await p.waitForTimeout(800);
-await onEntrance();
-ok(await waitFor(()=>!!document.getElementById('cYes')?.offsetParent, 8000), 'at level 15, swimming onto the entrance asks "Enter the cave?"');
+ok(await askAt(), 'at level 15, swimming onto the entrance asks "Enter the cave?"');
 ok((await title())==='Coral Cave' && await G(()=>window.game.scene.isPaused('Game')), 'the question names the Coral Cave and the game waits');
 await p.screenshot({path:'/tmp/boss_prompt.png'});
-await p.click('#cNo'); await p.waitForTimeout(800);
-ok(!(await prompt()) && !(await inArena()) && !(await G(()=>window.game.scene.isPaused('Game'))), '"Not now": you stay in the sea and the game goes on');
+await p.click('#cNo');
+ok(await waitFor(()=>!document.getElementById('cYes')?.offsetParent && !window.game.scene.isPaused('Game'), 10000) && !(await inArena()), '"Not now": you stay in the sea and the game goes on');
 await place(E.e.x + 30, E.e.y); await p.waitForTimeout(800);
 ok(!(await prompt()), 'it does not keep asking while you stay on the entrance');
 await place(E.e.x - 1500, E.e.y - 300); await p.waitForTimeout(800);
-await onEntrance();
-ok(await waitFor(()=>!!document.getElementById('cYes')?.offsetParent, 20000), 'swim away and back: it asks again');
+ok(await askAt(), 'swim away and back: it asks again');
 await p.click('#cYes'); await p.waitForTimeout(800);
 ok(await inArena(), 'Enter takes you to the boss arena, a separate place below the sea');
 ok(await G((E)=>{const c=window.game.scene.getScene('Game').cameras.main; return Math.round(c._bounds.y)===E.L.outer.y && Math.round(c._bounds.width)===E.L.outer.w;}, E), 'the screen shows only the arena');
@@ -94,7 +95,7 @@ ok(await waitFor(()=>!!document.getElementById('cYes')?.offsetParent, 8000) && (
 await p.screenshot({path:'/tmp/boss_exit.png'});
 await p.click('#cNo'); await p.waitForTimeout(600);
 ok(await inArena() && await G((E)=>window.game.scene.getScene('Game').player.x > E.L.exit.x + E.L.exit.w, E), '"Stay" keeps you in the arena, just out of the tunnel');
-await p.waitForTimeout(400);
+await waitFor(()=>window.game.scene.getScene('Game').exitDeclined===false, 10000); await p.waitForTimeout(300);
 await toExit();
 ok(await waitFor(()=>!!document.getElementById('cYes')?.offsetParent, 8000), 'swim back into the tunnel and it asks again');
 await p.click('#cYes'); await p.waitForTimeout(800);

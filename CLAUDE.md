@@ -102,6 +102,19 @@ idle and rest = the new idle (seedVersion 4, hatchling 6; `VERSIONS` in `egg_hat
 belly, pink mouth), turns every pose to face right and writes `elder_croc-*.json` (framework `elder_croc`, 100x56 canvas, same
 art for all stages; hatchling by `egg_hatchling.py`). Walk = swim (`move`; its first frame is `idle` and `rest`), bite =
 `attack`, the standing poses = the level-up roar (`celebrate`), the first hurt pose = `damage`.
+**Boss cave looks and region layers (Dec 2, v0.85)**: `arenaTheme` per boss ('coral' default, 'lava' for the Lava Grotto:
+basalt, lava cracks, glowing vents and shimmer; 'kelp' for the Orca Hall: green water, tall kelp, light shafts), palettes in
+arenaArt.ts THEMES. The depth layers are per region (GameScene drawWater, `LAYERS`): back style `spires|kelp|coral` and front
+style `thorns|kelp|coral|shards` (sceneryArt makeBackLayer/makeFrontLayer), one flat-color texture tinted per region with
+`setTint` + `TintModes.FILL`. One strip per region plus copies at +-W: with scroll factor f the strip sits at
+c + (from - c) * f, (to - from) * f wide (c = half the screen), so neighbors meet mid-screen. boss.mjs `askAt` retries the
+swim onto the entrance up to 3 times (a busy machine can miss the arrival).
+**Boss signature moves (Dec 2, v0.84)**: optional `special` per boss (`BossSpecial` in bosses.ts; modes `ink`, `up`, `aim`,
+`slam`). The Kraken: `ink`, a dark cloud (BossSystem.inkCloud, depth 9, stays `duration` s) where it stands, then it darts away
+for 1.2 s. Old Orca: `breach`, it swims up over you (`up`, follows your x), a ring marks where you are (`aim`, `telegraph` s), then
+it crashes down there in 0.35 s (`slam`) and hits in `radius`. Checked in `bosses_more.mjs`. Flaky e2e made robust: boss.mjs waits
+for the game to forget a "Not now"/"Stay" (`caveDeclined`, `exitDeclined`) before swimming back; gamepad.mjs retries X; studio_game
+waits up to 90 s for Try in game.
 **Two more bosses, rough edges and depth layers (Dec 1, v0.83)**: `bosses.list` now has **The Kraken** (giant octopus, Lava
 Grotto at x 61500 in the Volcanic Rift, level 30) and **Old Orca** (Orca Hall at x 91000 in the Kelp Forest, level 45) next to the
 Electric Eel. Same arena and moves (BossSystem); optional per-boss flavor `moveText`, `leapText`, `weakText`, `ringColor`

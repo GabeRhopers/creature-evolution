@@ -14,6 +14,9 @@ import { bossPhase, ringColor, type ArenaLayout, type BossDef, type BossMode } f
  *   hunt  -> charge (crackles, can't move)       -> shock ring around it
  *   hunt  -> rise (swims up to the air hole)      -> gulp (still, takes double damage, can't shock)
  *   below half health: while gulping it leaps and shocks anyone near the air hole.
+ *   its own move (def.special, Dec 2):
+ *     ink    (The Kraken): a dark cloud where it stands, and it darts away inside it for a moment
+ *     breach (Old Orca):   up (over you) -> aim (a ring marks the spot) -> slam (crashes down there, hits in the ring)
  */
 export interface BossHost {
   scene: Phaser.Scene;
@@ -44,8 +47,11 @@ export interface BossHost {
 class BossBrain extends Brain {
   mode: BossMode = 'hunt';
   air = { x: 0, y: 0 };
+  /** Where its own move takes it ('up': over the player; 'ink': away from the player). */
+  goal = { x: 0, y: 0 };
   think(dt: number): SwimIntent {
-    if (this.mode === 'charge' || this.mode === 'gulp') return NO_INTENT;
+    if (this.mode === 'charge' || this.mode === 'gulp' || this.mode === 'aim' || this.mode === 'slam') return NO_INTENT;
+    if (this.mode === 'up' || this.mode === 'ink') return { dirX: this.goal.x - this.fish.x, dirY: this.goal.y - this.fish.y, strength: 1, sprint: true };
     if (this.mode === 'rise') return { dirX: this.air.x - this.fish.x, dirY: this.air.y - this.fish.y, strength: 1, sprint: true };
     return this.guardIntent(dt);
   }
@@ -59,6 +65,10 @@ interface Active {
   t: number;
   shockIn: number;
   breathIn: number;
+  specialIn: number;
+  /** breach: where it will land, and where it started the crash. */
+  target: { x: number; y: number };
+  from: { x: number; y: number };
   leaped: boolean;
   introduced: boolean;
   ring: Phaser.GameObjects.Graphics;
@@ -66,6 +76,7 @@ interface Active {
 
 export class BossSystem {
   private active: Active | null = null;
+  private clouds: Phaser.GameObjects.Graphics[] = [];
   readonly defs: BossDef[] = (BALANCE.bosses.list as unknown as BossDef[]).slice();
 
   constructor(private host: BossHost) {}
@@ -116,16 +127,65 @@ export class BossSystem {
     a.t += dt;
     const phase2 = bossPhase(f.hp / f.maxHp, a.def) === 2;
     switch (a.mode) {
-      case 'hunt':
+      case 'hunt': {
         a.shockIn -= dt;
         a.breathIn -= dt;
+        a.specialIn -= dt;
+        const sp = a.def.special;
         if (a.breathIn <= 0) this.setMode(a, 'rise');
+        else if (sp && a.specialIn <= 0) {
+          a.specialIn = sp.every * (phase2 ? 0.75 : 1);
+          if (sp.kind === 'ink') {
+            this.inkCloud(f.x, f.y, sp.radius, sp.duration ?? 4);
+            // Dart away from the player, inside the cloud.
+            const ax = f.x - p.x, ay = f.y - p.y, n = Math.hypot(ax, ay) || 1;
+            a.brain.goal = { x: f.x + (ax / n) * sp.radius * 0.8, y: f.y + (ay / n) * sp.radius * 0.5 };
+            this.setMode(a, 'ink');
+          } else {
+            a.brain.goal = { x: p.x, y: a.brain.air.y + f.size };
+            this.setMode(a, 'up');
+          }
+          h.sfx('warn');
+          h.popup(sp.label, f.x, f.y - f.size * 1.5, '#fee761');
+        }
         else if (a.shockIn <= 0 && Phaser.Math.Distance.Between(f.x, f.y, p.x, p.y) < a.def.shock.radius * 1.6) {
           this.setMode(a, 'charge');
           f.playCelebrate(); // the crackling frames
           h.sfx('warn');
         }
         break;
+      }
+      case 'ink':
+        if (a.t > 1.2) this.setMode(a, 'hunt');
+        break;
+      case 'up':
+        a.brain.goal.x = p.x; // it follows you along the top
+        if (f.y < a.brain.goal.y + f.size || a.t > 3) {
+          a.target = { x: p.x, y: p.y };
+          this.setMode(a, 'aim');
+        }
+        break;
+      case 'aim': {
+        const sp = a.def.special!;
+        this.drawMark(a, a.t / (sp.telegraph ?? 1));
+        if (a.t >= (sp.telegraph ?? 1)) {
+          a.from = { x: f.x, y: f.y };
+          f.playCelebrate();
+          this.setMode(a, 'slam');
+        }
+        break;
+      }
+      case 'slam': {
+        const sp = a.def.special!;
+        const k = Math.min(1, a.t / 0.35);
+        f.arcadeBody.reset(a.from.x + (a.target.x - a.from.x) * k, a.from.y + (a.target.y - a.from.y) * k * k);
+        if (k >= 1) {
+          this.zap(a, a.target.x, a.target.y, sp.radius, sp.hpFraction ?? 0.12, sp.stunSeconds ?? 0.5, sp.label);
+          a.shockIn = Math.max(a.shockIn, 1.5);
+          this.setMode(a, 'hunt');
+        }
+        break;
+      }
       case 'charge':
         this.drawRing(a, a.t / a.def.shock.telegraph);
         if (a.t >= a.def.shock.telegraph) {
@@ -155,7 +215,47 @@ export class BossSystem {
         }
         break;
     }
-    if (a.mode !== 'charge') a.ring.clear();
+    if (a.mode !== 'charge' && a.mode !== 'aim') a.ring.clear();
+  }
+
+  /** The Kraken's ink: a dark, lumpy cloud above the fish that grows, stays a while, then fades. */
+  private inkCloud(x: number, y: number, radius: number, seconds: number): void {
+    const g = this.host.scene.add.graphics().setDepth(9);
+    const blobs = 9;
+    for (let i = 0; i < blobs; i++) {
+      const ang = (i / blobs) * Math.PI * 2 + Math.random() * 0.5;
+      const d = radius * (0.25 + Math.random() * 0.4);
+      g.fillStyle(i % 2 ? 0x15101f : 0x231733, 0.88).fillCircle(Math.cos(ang) * d, Math.sin(ang) * d, radius * (0.45 + Math.random() * 0.2));
+    }
+    g.fillStyle(0x0d0a14, 0.92).fillCircle(0, 0, radius * 0.6);
+    g.setPosition(x, y).setScale(0.2);
+    this.clouds.push(g);
+    const scene = this.host.scene;
+    scene.tweens.add({ targets: g, scale: 1, duration: 450, ease: 'Cubic.easeOut' });
+    scene.tweens.add({
+      targets: g,
+      alpha: 0,
+      delay: seconds * 1000,
+      duration: 900,
+      onComplete: () => {
+        this.clouds = this.clouds.filter((c) => c !== g);
+        g.destroy();
+      },
+    });
+  }
+
+  /** Old Orca's landing spot: a ring on the target that tightens, and a line down from the orca. */
+  private drawMark(a: Active, k: number): void {
+    const sp = a.def.special!;
+    const g = a.ring;
+    g.clear();
+    const flicker = Math.floor(a.t * 12) % 2 === 0;
+    g.lineStyle(6, ringColor(a.def), flicker ? 0.9 : 0.5);
+    g.strokeCircle(a.target.x, a.target.y, sp.radius * (1.4 - 0.4 * Math.min(1, k)));
+    g.lineStyle(2, 0xffffff, 0.6);
+    g.strokeCircle(a.target.x, a.target.y, sp.radius);
+    g.lineStyle(3, ringColor(a.def), 0.4);
+    g.lineBetween(a.c.fish.x, a.c.fish.y, a.target.x, a.target.y);
   }
 
   private spawn(d: BossDef): void {
@@ -174,7 +274,10 @@ export class BossSystem {
     c.brain = brain;
     h.addCreature(f, c);
     const ring = h.scene.add.graphics().setDepth(7);
-    this.active = { def: d, c, brain, mode: 'hunt', t: 0, shockIn: d.shock.every, breathIn: d.breath.every, leaped: false, introduced: false, ring };
+    this.active = {
+      def: d, c, brain, mode: 'hunt', t: 0, shockIn: d.shock.every, breathIn: d.breath.every,
+      specialIn: d.special?.every ?? 0, target: { x: 0, y: 0 }, from: { x: 0, y: 0 }, leaped: false, introduced: false, ring,
+    };
   }
 
   private setMode(a: Active, m: BossMode): void {
@@ -215,6 +318,7 @@ export class BossSystem {
     this.setMode(a, 'hunt');
     a.shockIn = a.def.shock.every;
     a.breathIn = a.def.breath.every;
+    a.specialIn = a.def.special?.every ?? 0;
     a.ring.clear();
   }
 
@@ -229,6 +333,8 @@ export class BossSystem {
 
   private clear(): void {
     this.active?.ring.destroy();
+    for (const g of this.clouds) g.destroy();
+    this.clouds = [];
     this.active = null;
     this.host.bossBar(null, 0, false);
   }

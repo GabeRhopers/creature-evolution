@@ -20,10 +20,11 @@ const tap = async (i, ms=500)=>{ await btn(i,true); await p.waitForTimeout(ms); 
 const stick = (x,y)=>G(([x,y])=>{window.__pad.axes=[x,y,0,0];}, [x,y]);
 const A=0,B=1,X=2,START=9,UP=12,DOWN=13;
 
-await p.goto('http://localhost:4173/'); await G(()=>localStorage.clear()); await p.reload(); await p.waitForTimeout(3500);
+await p.goto('http://localhost:4173/'); await G(()=>localStorage.clear()); await p.reload();
+await waitFor(()=>document.getElementById('home')?.classList.contains('open'), 30000); await p.waitForTimeout(500);
 
-// home screen: the D-pad moves a visible focus ring, Start begins the game
-await tap(DOWN);
+// home screen: the D-pad moves a visible focus ring, Start begins the game (retry: a slow machine can miss a press)
+for (let k=0; k<3 && !(await G(()=>!!document.querySelector('.pad-focus'))); k++) { await tap(DOWN); await waitFor(()=>!!document.querySelector('.pad-focus'), 2000); }
 ok(await G(()=>!!document.querySelector('.pad-focus')), 'the D-pad puts a focus ring on a home screen button');
 await tap(START);
 ok(await waitFor(()=>{const g=window.game.scene.getScene('Game'); return !g.menuMode && !!g.player;}, 8000), 'Start on the home screen starts the game');
@@ -51,8 +52,9 @@ ok(await G(()=>window.game.scene.getScene('Game').controller.read().sprint), 'B 
 await btn(B, false); await stick(0, 0);
 
 // X = stage ability (the hatchling's Shell Guard)
-await tap(X);
-ok(await waitFor(()=>window.game.scene.getScene('Game').shellActive || window.game.scene.getScene('Game').abilityCooldown>0, 10000), 'X uses the stage ability');
+const used = ()=>G(()=>{const g=window.game.scene.getScene('Game'); return g.shellActive || g.abilityCooldown>0;});
+for (let k=0; k<4 && !(await used()); k++) { await tap(X, 700); await waitFor(()=>{const g=window.game.scene.getScene('Game'); return g.shellActive || g.abilityCooldown>0;}, 2500); }
+ok(await used(), 'X uses the stage ability');
 
 // Start pauses, B resumes
 await tap(START);

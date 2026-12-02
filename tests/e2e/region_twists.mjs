@@ -18,6 +18,8 @@ await G(()=>{const g=window.game.scene.getScene('Game'); g.gates.openAll(); g.pl
 
 // Perks change speed and hunger too: wait until every perk earned by level 15 is picked (none pending for 1.5 s).
 for (let calm=0, t=0; calm<1500 && t<30000; t+=250) { await p.waitForTimeout(250); calm = (await G(()=>!window.game.scene.getScene('Game').perkPending && !document.querySelector('[data-perk]'))) ? calm+250 : 0; }
+// Then no more growing (a fish eaten on the way would level up and bring a new perk, changing speed and hunger).
+await G(()=>{const pl=window.game.scene.getScene('Game').player; pl.addXp=()=>0;});
 
 // Put the player in mid water at x, and wait until the game has seen the new region.
 const goTo = async (x, region) => {
