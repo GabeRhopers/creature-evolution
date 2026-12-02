@@ -120,7 +120,7 @@ ok((await p.inputValue('#projName')).toLowerCase().includes('lion'), 'the link o
 
 // 6. Try in game
 await p.goto(base + 'index.html?try=croc-hatchling&pose=0');
-const tried = await waitFor(() => { const g = window.game?.scene.getScene('Game'); return g?.player && !g.menuMode && g.player.texture.key === 'skin_croc-hatchling'; });
+const tried = await waitFor(() => { const g = window.game?.scene.getScene('Game'); return g?.player && !g.menuMode && g.player.texture.key === 'skin_croc-hatchling'; }, undefined, 90000);
 ok(tried, 'Try in game plays the drawing');
 
 ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));

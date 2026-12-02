@@ -1,7 +1,24 @@
 // Boss rules (balance.json "bosses"): pure data types and helpers, unit tested. The fight lives in
 // src/scenes/BossSystem.ts.
 
-export type BossMode = 'hunt' | 'charge' | 'rise' | 'gulp';
+export type BossMode = 'hunt' | 'charge' | 'rise' | 'gulp' | 'ink' | 'up' | 'aim' | 'slam';
+
+/**
+ * A boss's own move (optional, Dec 2). 'ink' (The Kraken): a big dark cloud where it stands, and it darts away inside it.
+ * 'breach' (Old Orca): it swims up over you, a ring marks where it will land, then it crashes down on that spot.
+ */
+export interface BossSpecial {
+  kind: 'ink' | 'breach';
+  every: number;
+  radius: number;
+  /** ink: how long the cloud stays. */
+  duration?: number;
+  /** breach: the warning before the crash, and the hit. */
+  telegraph?: number;
+  hpFraction?: number;
+  stunSeconds?: number;
+  label: string;
+}
 
 export interface BossDef {
   id: string;
@@ -30,6 +47,7 @@ export interface BossDef {
   leapText?: string;
   weakText?: string;
   ringColor?: string;
+  special?: BossSpecial;
 }
 
 /** A '#rrggbb' color as a number (the yellow warning ring when missing or bad). */

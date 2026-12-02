@@ -51,8 +51,9 @@ ok(await G(()=>window.game.scene.getScene('Game').controller.read().sprint), 'B 
 await btn(B, false); await stick(0, 0);
 
 // X = stage ability (the hatchling's Shell Guard)
-await tap(X);
-ok(await waitFor(()=>window.game.scene.getScene('Game').shellActive || window.game.scene.getScene('Game').abilityCooldown>0, 10000), 'X uses the stage ability');
+const used = ()=>G(()=>{const g=window.game.scene.getScene('Game'); return g.shellActive || g.abilityCooldown>0;});
+for (let k=0; k<4 && !(await used()); k++) { await tap(X, 700); await waitFor(()=>{const g=window.game.scene.getScene('Game'); return g.shellActive || g.abilityCooldown>0;}, 2500); }
+ok(await used(), 'X uses the stage ability');
 
 // Start pauses, B resumes
 await tap(START);

@@ -28,7 +28,18 @@ for (const [id, name, move, region] of [['kraken', 'THE KRAKEN', 'INK BLAST!', '
   await G(([id, lv]) => { const g = window.game.scene.getScene('Game'); g.player.setLevel(lv); g.player.invulnTimer = 1e9; g.player.hp = g.player.maxHp; g.enterArena(g.bosses.defs.find((x) => x.id === id)); }, [id, d.level]);
   ok(await waitFor((id) => window.game.scene.getScene('Game').bosses.current?.boss === id, 8000, id), `${id}: it appears in its arena`);
   ok(await waitFor((n) => window.__ban.some((t) => t.includes(n)), 8000, name), `${id}: with its banner ${name}`);
-  await G(() => { const g = window.game.scene.getScene('Game'); const a = g.bosses.active; a.shockIn = 0; a.breathIn = 99; });
+  // Its own move first: the Kraken's ink cloud, Old Orca's crash dive (you stay still, so it lands on you).
+  await G(() => { const g = window.game.scene.getScene('Game'); const a = g.bosses.active; a.shockIn = 99; a.breathIn = 99; a.specialIn = 0; });
+  if (id === 'kraken') {
+    ok(await waitFor(() => window.game.scene.getScene('Game').bosses.clouds.length > 0, 8000), 'kraken: it hides in an ink cloud');
+    if (shots) { await p.waitForTimeout(600); await p.screenshot({ path: `${shots}/kraken_ink.png` }); }
+    ok(await waitFor(() => window.game.scene.getScene('Game').bosses.active.mode === 'hunt', 8000), 'kraken: then it hunts again');
+  } else {
+    ok(await waitFor(() => window.game.scene.getScene('Game').bosses.active.mode === 'aim', 10000), 'old_orca: it swims up over you and marks the spot');
+    if (shots) await p.screenshot({ path: `${shots}/orca_aim.png` });
+    ok(await waitFor(() => window.__hits.includes('CRASH DIVE!'), 8000), 'old_orca: then crashes down on it (CRASH DIVE!)');
+  }
+  await G(() => { const g = window.game.scene.getScene('Game'); const a = g.bosses.active; a.specialIn = 99; a.shockIn = 0; a.breathIn = 99; });
   ok(await waitFor((move) => { const g = window.game.scene.getScene('Game'); const c = g.bosses.current; if (c && !window.__hits.includes(move)) g.player.arcadeBody.reset(c.fish.x - 100, c.fish.y); return window.__hits.includes(move); }, 25000, move), `${id}: its move is called ${move}`);
   if (shots) await p.screenshot({ path: `${shots}/${id}.png` });
   // Beat it: the save remembers it.
