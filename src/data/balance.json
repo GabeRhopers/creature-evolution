@@ -3244,7 +3244,8 @@
           "radius": 420,
           "duration": 4.5,
           "label": "INK CLOUD!"
-        }
+        },
+        "arenaTheme": "lava"
       },
       {
         "id": "old_orca",
@@ -3292,7 +3293,8 @@
           "hpFraction": 0.14,
           "stunSeconds": 0.5,
           "label": "CRASH DIVE!"
-        }
+        },
+        "arenaTheme": "kelp"
       }
     ],
     "perkDelaySeconds": 2.5,

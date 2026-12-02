@@ -48,6 +48,8 @@ export interface BossDef {
   weakText?: string;
   ringColor?: string;
   special?: BossSpecial;
+  /** The arena's look (arenaArt): 'coral' (default), 'lava' or 'kelp'. */
+  arenaTheme?: 'coral' | 'lava' | 'kelp';
 }
 
 /** A '#rrggbb' color as a number (the yellow warning ring when missing or bad). */

@@ -23,7 +23,7 @@ import { Regions, migrateX, pickHomeX, type RegionDef, type RegionsConfig } from
 import { DayNight, type DayNightConfig, type Light, type Period } from '../systems/dayNight';
 import { CORAL_KINDS, makeCoral, makeGround, makeNest, makeShadow, makeTileIsland } from '../systems/terrainArt';
 import { earned, type RunFacts } from '../systems/achievements';
-import { Grid, SCENERY_SIZE, makeBackSpires, makeFrontThorns, makeFarIslands, makeFarPeaks, makeFloat, makeScenery, type FloatKind, type SceneryKind } from '../systems/sceneryArt';
+import { Grid, SCENERY_SIZE, makeBackLayer, makeFrontLayer, type BackStyle, type FrontStyle, makeFarIslands, makeFarPeaks, makeFloat, makeScenery, type FloatKind, type SceneryKind } from '../systems/sceneryArt';
 
 /** World px per art px for the seabed, water and plants. */
 const WORLD_PX = 4;
@@ -1111,7 +1111,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       const L = this.arenaLayout(d);
       const key = `w_arena_${d.id}`;
       makeArena(this, key, Math.round(L.outer.w / P), Math.round(L.outer.h / P), Math.round(A.wall / P), A.airPocketAt,
-        Math.round((L.exit.y - L.outer.y) / P), Math.round((L.exit.y + L.exit.h - L.outer.y) / P));
+        Math.round((L.exit.y - L.outer.y) / P), Math.round((L.exit.y + L.exit.h - L.outer.y) / P), d.arenaTheme ?? 'coral');
       this.add.image(L.outer.x, L.outer.y, key).setOrigin(0, 0).setScale(P).setDepth(-30);
       this.add
         .text(L.exit.x + 10, L.exit.y - 18, 'EXIT', { fontFamily: '"Pixelify Sans", "Courier New", monospace', fontSize: '34px', color: '#fee761', stroke: '#181425', strokeThickness: 6 })
@@ -2653,26 +2653,48 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       .setAlpha(0.55)
       .setDepth(-70);
 
-    // Depth layers (Dec 1, Hollow Knight mood): ruined spires and arches far behind (they scroll slower), and dark
-    // thorny stalks on the seabed in front of every fish (they scroll faster). Texture widths are chosen so the
-    // loop jump (one world width) is a whole number of tiles at each scroll factor (323 x 4 px at 0.85, 375 x 4 at 1.25).
-    const spireRows = Math.round(((this.seabedTop - surfaceY) * 0.55) / P);
-    makeBackSpires(this, 'w_back_spires', 323, spireRows);
-    this.add
-      .tileSprite(farX, this.seabedTop + 10, farW, spireRows * P, 'w_back_spires')
-      .setOrigin(0, 1)
-      .setTileScale(P)
-      .setScrollFactor(0.85, 1)
-      .setAlpha(0.22)
-      .setDepth(-60);
-    makeFrontThorns(this, 'w_front_thorns', 375, 110);
-    this.add
-      .tileSprite(farX, H, farW * 1.3, 110 * P, 'w_front_thorns')
-      .setOrigin(0, 1)
-      .setTileScale(P)
-      .setScrollFactor(1.25, 1)
-      .setAlpha(0.85)
-      .setDepth(14);
+    // Depth layers (Dec 1, Hollow Knight mood; per region since Dec 2): a back layer far behind (scrolls slower) and a
+    // front layer on the seabed in front of every fish (scrolls faster), each with the region's own shapes and color.
+    // One strip per region (plus copies one world width away, for the loop): with scroll factor f a strip at
+    // X = c + (x0 - c) * f, (x1 - x0) * f wide, fills the screen while the camera's middle is between x0 and x1, where
+    // c is half the screen, so neighbors always meet in the middle of the screen.
+    const LAYERS: Record<string, { back: BackStyle; front: FrontStyle; tint: number; backAlpha: number }> = {
+      coral: { back: 'coral', front: 'coral', tint: 0x3b1f3a, backAlpha: 0.3 },
+      swamp: { back: 'spires', front: 'thorns', tint: 0x1d2b1f, backAlpha: 0.3 },
+      sargasso: { back: 'kelp', front: 'kelp', tint: 0x2a3218, backAlpha: 0.28 },
+      volcano: { back: 'spires', front: 'shards', tint: 0x3a1414, backAlpha: 0.35 },
+      trench: { back: 'spires', front: 'thorns', tint: 0x0d0b16, backAlpha: 0.3 },
+      kelp: { back: 'kelp', front: 'kelp', tint: 0x0f2a22, backAlpha: 0.3 },
+      ice: { back: 'spires', front: 'shards', tint: 0x9fc4dd, backAlpha: 0.22 },
+    };
+    const backRows = Math.round(((this.seabedTop - surfaceY) * 0.55) / P);
+    const halfView = this.scale.width / 2;
+    const regionList = (BALANCE.regions as unknown as { list: Array<{ id: string; from: number; to: number }> }).list;
+    for (const reg of regionList) {
+      const look = LAYERS[reg.id] ?? LAYERS.trench;
+      const backKey = `w_back_${look.back}`, frontKey = `w_front_${look.front}`;
+      makeBackLayer(this, backKey, look.back, 323, backRows);
+      makeFrontLayer(this, frontKey, look.front, 375, 110);
+      for (const shift of [-W, 0, W]) {
+        const x0 = reg.from + shift, x1 = reg.to + shift;
+        this.add
+          .tileSprite(halfView + (x0 - halfView) * 0.85, this.seabedTop + 10, (x1 - x0) * 0.85, backRows * P, backKey)
+          .setOrigin(0, 1)
+          .setTileScale(P)
+          .setScrollFactor(0.85, 1)
+          .setTint(look.tint).setTintMode(Phaser.TintModes.FILL)
+          .setAlpha(look.backAlpha)
+          .setDepth(-60);
+        this.add
+          .tileSprite(halfView + (x0 - halfView) * 1.25, H, (x1 - x0) * 1.25, 110 * P, frontKey)
+          .setOrigin(0, 1)
+          .setTileScale(P)
+          .setScrollFactor(1.25, 1)
+          .setTint(reg.id === 'ice' ? 0x5d8bb0 : look.tint).setTintMode(Phaser.TintModes.FILL)
+          .setAlpha(0.88)
+          .setDepth(14);
+      }
+    }
   }
 
   private drawSeabed(_W: number, H: number): void {

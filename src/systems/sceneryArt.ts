@@ -454,3 +454,98 @@ function hash(a: number, b: number): number {
   const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return s - Math.floor(s);
 }
+
+// ------------------------------------------------------------------ region variants of the depth layers (Dec 2)
+
+export type BackStyle = 'spires' | 'kelp' | 'coral';
+export type FrontStyle = 'thorns' | 'kelp' | 'coral' | 'shards';
+
+/** Back layer by style ('spires' is makeBackSpires). One flat color; the caller tints it per region. */
+export function makeBackLayer(scene: Phaser.Scene, key: string, style: BackStyle, w: number, h: number): void {
+  if (style === 'spires') return makeBackSpires(scene, key, w, h);
+  if (scene.textures.exists(key)) return;
+  const r = rng(style === 'kelp' ? 91 : 97);
+  const [c, g] = canvas(w, h);
+  const dot = (x: number, y: number) => { if (y >= 0 && y < h) px(g, ((Math.round(x) % w) + w) % w, Math.round(y), C.ink); };
+  if (style === 'kelp') {
+    // Tall kelp ropes swaying up from the floor, with leaf blades and gas floats.
+    for (let i = 0; i < 9; i++) {
+      let x = ((i + r()) / 9) * w;
+      const top = h * (0.05 + r() * 0.5), ph = r() * 6;
+      for (let y = h - 1; y > top; y--) {
+        x += Math.sin(y / 23 + ph) * 0.35;
+        dot(x, y); dot(x + 1, y);
+        if (y % 11 === i % 11) {
+          const dir = y % 22 < 11 ? 1 : -1;
+          for (let k = 1; k < 9; k++) { dot(x + dir * k, y - k * 0.7 + Math.sin(k / 2)); dot(x + dir * k, y - k * 0.7 + 1); }
+        }
+        if (y % 40 === 7) for (let a = 0; a < 6.3; a += 0.6) dot(x + 2 + Math.cos(a) * 2, y + Math.sin(a) * 2);
+      }
+    }
+  } else {
+    // Coral: big branching fans and tree corals.
+    const branch = (x: number, y: number, ang: number, len: number, th: number, depth: number) => {
+      for (let k = 0; k < len; k++) {
+        x += Math.cos(ang);
+        y += Math.sin(ang);
+        for (let t = -th; t <= th; t++) dot(x + t, y);
+      }
+      if (depth <= 0 || len < 4) { for (let a = 0; a < 6.3; a += 0.8) dot(x + Math.cos(a) * 1.5, y + Math.sin(a) * 1.5); return; }
+      branch(x, y, ang - 0.35 - r() * 0.3, len * 0.72, Math.max(0, th - 1), depth - 1);
+      branch(x, y, ang + 0.35 + r() * 0.3, len * 0.72, Math.max(0, th - 1), depth - 1);
+    };
+    for (let i = 0; i < 5; i++) {
+      const x = ((i + 0.2 + r() * 0.6) / 5) * w;
+      branch(x, h - 1, -Math.PI / 2 + (r() - 0.5) * 0.4, h * (0.12 + r() * 0.12), 2, 5);
+      for (let k = -8; k <= 8; k++) for (let y = h - 3; y < h; y++) dot(x + k, y);
+    }
+  }
+  add(scene, key, c);
+}
+
+/** Front layer by style ('thorns' is makeFrontThorns). One flat color; the caller tints it per region. */
+export function makeFrontLayer(scene: Phaser.Scene, key: string, style: FrontStyle, w: number, h: number): void {
+  if (style === 'thorns') return makeFrontThorns(scene, key, w, h);
+  if (scene.textures.exists(key)) return;
+  const r = rng(style === 'kelp' ? 101 : style === 'coral' ? 103 : 107);
+  const [c, g] = canvas(w, h);
+  const dot = (x: number, y: number) => { if (y >= 0 && y < h) px(g, ((Math.round(x) % w) + w) % w, Math.round(y), C.ink); };
+  for (let i = 0; i < 4; i++) {
+    const cx = ((i + 0.5) / 4) * w + (r() - 0.5) * w * 0.12;
+    // A low rock lump to stand the clump on.
+    const hw = 8 + r() * 8;
+    for (let x = -hw; x <= hw; x++) {
+      const top = h - 2 - 5 * Math.sqrt(Math.max(0, 1 - (x / hw) ** 2));
+      for (let y = Math.round(top); y < h; y++) dot(cx + x, y);
+    }
+    if (style === 'kelp') {
+      for (let s = 0; s < 3 + Math.floor(r() * 3); s++) {
+        let x = cx + (r() - 0.5) * hw;
+        const tall = h * (0.4 + r() * 0.55), ph = r() * 6;
+        for (let k = 0; k < tall; k++) {
+          x += Math.sin(k / 9 + ph) * 0.5;
+          const width = 1 + Math.round(1.5 * Math.sin((k / tall) * Math.PI));
+          for (let t = 0; t <= width; t++) dot(x + t, h - 4 - k);
+        }
+      }
+    } else if (style === 'coral') {
+      const branch = (x: number, y: number, ang: number, len: number, depth: number) => {
+        for (let k = 0; k < len; k++) { x += Math.cos(ang); y += Math.sin(ang); dot(x, y); dot(x + 1, y); }
+        if (depth <= 0) { dot(x - 1, y - 1); dot(x + 2, y - 1); return; }
+        branch(x, y, ang - 0.5 - r() * 0.3, len * 0.75, depth - 1);
+        branch(x, y, ang + 0.5 + r() * 0.3, len * 0.75, depth - 1);
+      };
+      for (let s = 0; s < 2; s++) branch(cx + (s - 0.5) * hw, h - 5, -Math.PI / 2 + (r() - 0.5) * 0.5, h * (0.16 + r() * 0.1), 3);
+    } else {
+      // Shards: sharp crystal or rock spikes leaning out of the lump.
+      for (let s = 0; s < 4 + Math.floor(r() * 3); s++) {
+        const bx = cx + (r() - 0.5) * hw * 1.4, tall = h * (0.2 + r() * 0.5), lean = (r() - 0.5) * 0.6, base = 3 + r() * 4;
+        for (let k = 0; k < tall; k++) {
+          const half = base * (1 - k / tall);
+          for (let t = -half; t <= half; t++) dot(bx + lean * k + t, h - 4 - k);
+        }
+      }
+    }
+  }
+  add(scene, key, c);
+}
