@@ -102,6 +102,19 @@ idle and rest = the new idle (seedVersion 4, hatchling 6; `VERSIONS` in `egg_hat
 belly, pink mouth), turns every pose to face right and writes `elder_croc-*.json` (framework `elder_croc`, 100x56 canvas, same
 art for all stages; hatchling by `egg_hatchling.py`). Walk = swim (`move`; its first frame is `idle` and `rest`), bite =
 `attack`, the standing poses = the level-up roar (`celebrate`), the first hurt pose = `damage`.
+**Beta step 5 (Dec 4): saves survive updates.** `tests/fixtures/save_v0.88.0.json` is a real backup file from v0.88.0
+(level 32 crocodile, 8 perks, every gate open, eel beaten, summit; made by `tools/fixtures/make_save_fixture.mjs`, with the
+run's expected state in `expect`). `save_fixture.mjs` loads every fixture through Options > Backup > Load file and checks that
+Continue brings back the same hero, level, perks, gates, bosses and crab level. Never edit an old fixture: when the save format
+changes, write a migration (SaveManager `migrate`) so the old fixtures still pass, and add a new fixture from the new version.
+**Beta step 6 (Dec 4): long-run stability.** `tools/soak/soak.mjs [secondsPerStint] [out.json] [hero,hero]` (preview on 4173)
+has the bot (`?bot`; test settings are off in bot mode, so the script sets the level, opens the gates and moves the hero, a
+land hero onto an island) play heroes in every region in ONE browser session; `SOAK_LEVEL=1 SOAK_REGIONS=volcano,trench` for
+low-level stints. Result on v0.88.0: all 7 heroes x 7 regions (30-45 s each) with zero page errors, console errors or
+problem-log entries, the JS heap flat at 140-210 MB across 49 restarts, about 5,000 scene objects of which ~250 visible and
+~20 on screen (stars, kelp, pooled fish). 12 forced deaths (crocodile, raptor, Elder Croc, Spino) all restarted cleanly. The
+bot never died or levelled much at those levels, and it gets stuck on land with the raptor (PlayerBot is a swimmer): it checks
+stability, not balance. Frame rates in the headless software renderer (8-14) say nothing about real devices (step 2).
 **Beta step 4 (Dec 4, v0.88)**: the home screen shows a BETA tag and "Beta · vX" on the version line. Options > "Testing
 and admin" (testing, enemy settings, performance meter) is hidden from players: `adminUnlocked()` in testSettings.ts shows it
 on a device opened once with `?dev`, after five quick taps on the version line (toggles `ce.admin`; works in the installed
