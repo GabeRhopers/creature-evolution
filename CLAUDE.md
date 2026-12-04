@@ -107,6 +107,11 @@ and admin" (testing, enemy settings, performance meter) is hidden from players: 
 on a device opened once with `?dev`, after five quick taps on the version line (toggles `ce.admin`; works in the installed
 app), or while a testing setting is on. "Beta reports" (problem log, playtest log) stay visible. E2E: `beta_ui.mjs`; tests that
 use the admin options set `ce.admin` first.
+**CI speed (Dec 2)**: browser suites run in 13 shards balanced by measured time (about 7-9 min each; put a new suite in a
+short shard). The `test` job builds once and uploads `dist`; shards download it (no rebuild). A suite that fails is rerun once by
+itself and only fails the shard if it fails again (a pass on retry prints a "flaky" warning: fix it). Every suite still blocks
+the merge. GameScene also looks every 2 s for an owed perk (`perkCheckIn`). If GitHub drops a push event (outages), the next
+merge to main deploys everything.
 **Trench Mountain v2 (Dec 2, v0.86)**: `tools/islands/make_mountain.py` now builds 104 x 43 (42 rows above the sea, the sky
 goes to 1400): ledges every 4 rows, a cave on the left side (rows 24-26, floor on the row-27 step) into a hidden room in the rock
 (semi shelf on row 24, gems), secret sky ledges off the right side (from row 14 up) and the lower left, 23 gems. The summit gives
@@ -684,4 +689,16 @@ invulnerability. Armor per species (`armor` in species.json).
 - [x] Sprint 3: AI brains (wander+schooling, flee, hunt with stalking vs player, forage plankton, rest, hunger/desperation), kelp hides fish, player can be eaten (death screen, restart), Easy/Normal/Hard
 - [x] Sprint 4: bite (anything too big to swallow) with meat chunks, kills + skeletons, ram stun, rock impact stun, critical wounds, wounded state + distress, HP regen, AI biting/retaliation, death by bite, Dash (E/Q/DASH)
 - [x] Sprint 5: stomach (1/3 XP now, 2/3 banked; 95% full; rest above 75% to digest; metabolism; starvation), procedural SFX, CC0 music, heartbeat when hunted, start screen, sound toggle
-- [ ] Sprint 6: playtest, balance, itch.io release
+- [x] Since then (Nov 21 to Dec 2): Tides, gates, 7 regions, ~40 creatures, 7 heroes (2 amphibious or land), 3 boss arenas,
+  Trench Mountain, players and saves, Sprite Studio skins, offline play, tutorial tips, playtest and problem logs on the device
+- [ ] **Beta for family and friends (development part, reviewed Dec 4; replaces the Nov 25 "MVP finish line").** Content is
+  frozen: no new heroes, regions or bosses until the beta ships. One small PR per step:
+  1. Freeze and clean up (this roadmap; the perk safety net deployed; the gates test charges like a player)
+  2. Speed check on the iPad and a cheap Android phone (`?perf=1`); an automatic low-detail mode if it stutters
+  3. First visit on a phone: load time, the tutorial for a brand-new player (land heroes too), a "turn your phone" hint
+  4. Beta cleanup: "Testing and admin" only with `?dev`; "Beta" and the version on the title screen
+  5. Saves survive updates: a save file from today kept as a test fixture that every future version must load
+  6. Long-run stability: the bot plays every hero in every region; zero page errors
+  7. Balance pass: first three regions, hero fairness, the three bosses (numbers only)
+  8. Optional: Android APK (the web link already works offline)
+- Later (not development): art origins check, the name, a feedback form, a note for testers, itch.io page, link preview.

@@ -5,6 +5,8 @@ const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args
 const ctx = await b.newContext({ viewport: { width: 1180, height: 820 }, acceptDownloads: true });
 await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:4173' });
 const p = await ctx.newPage();
+// The game offers owed perks every 2 s (Dec 2): pick one at once, as a player would, so a level jump never leaves it paused.
+await ctx.addInitScript(() => window.addEventListener('ce:perk', () => setTimeout(() => document.querySelector('[data-perk]')?.click(), 30)));
 p.setDefaultNavigationTimeout(90000); p.setDefaultTimeout(60000);
 const errs = [];
 p.on('pageerror', (e) => errs.push(e.message));
