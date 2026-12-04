@@ -14,6 +14,8 @@ await p.goto('http://localhost:4173/', { waitUntil: 'domcontentloaded', timeout:
 await waitFor(()=>document.getElementById('home')?.classList.contains('open'), 20000);
 
 // The Enemy settings page groups the factors.
+// Admin options are hidden from beta players: turn them on for this device (as ?dev or 5 taps on the version would).
+await G(() => localStorage.setItem('ce.admin', '1'));
 await p.click('#cardOptions'); await p.click('#oEnemies');
 await waitFor(()=>document.querySelectorAll('[data-enemy]').length > 10, 5000);
 await p.click('[data-enemy="anglerfish"]');

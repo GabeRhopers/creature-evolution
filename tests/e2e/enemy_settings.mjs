@@ -16,6 +16,8 @@ await p.goto('http://localhost:4173/');
 await G(() => localStorage.clear());
 await p.reload();
 await waitFor(() => document.getElementById('home').classList.contains('open'));
+// Admin options are hidden from beta players: turn them on for this device (as ?dev or 5 taps on the version would).
+await G(() => localStorage.setItem('ce.admin', '1'));
 await p.click('#cardOptions');
 await p.click('#oEnemies');
 ok(await waitFor(() => document.querySelectorAll('[data-enemy]').length >= 7), 'every enemy is listed');

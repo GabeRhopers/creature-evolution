@@ -4,7 +4,7 @@
 // fish run live, with no player. PLAY starts a run; CONTINUE picks up a saved
 // one; HOME (pause or death screen) returns here. Settings, records and the
 // run checkpoint go through the SaveManager (src/save).
-import { readTest, testSummary, writeTest, TEST_LEVELS } from './testSettings';
+import { adminUnlocked, readTest, testSummary, toggleAdmin, writeTest, TEST_LEVELS } from './testSettings';
 import type Phaser from 'phaser';
 import { ALL_SPECIES_LOOKS, ALL_STAGE_SKINS, BALANCE, DEFAULT_HERO, HEROES, SPECIES, heroStages, isHero, landHeroOf, legendLevel, tideName, tideOf, type DifficultyName } from '../data';
 import { levelToSwallow } from '../systems/growth';
@@ -774,10 +774,12 @@ export function initMenu(game: Phaser.Game): void {
       <div class="toggle"><span>Your crocodile<br><span style="color:var(--muted);font-size:13px">Drawings from Sprite Studio</span></span><select id="oSkin" aria-label="Your crocodile"><option value="">Grows with each stage</option></select></div>
       <div class="toggle"><span>Controller buttons<br><span style="color:var(--muted);font-size:13px">Choose which button does what</span></span><button class="btn" id="oPad">Set up</button></div>
       <div class="toggle"><span>Tips for new players<br><span style="color:var(--muted);font-size:13px">${opts.coachDone ? 'Done. Show them again on the next run' : 'They show on your next run'}</span></span><button class="btn" id="oCoach"${opts.coachDone ? '' : ' disabled'}>Show again</button></div>
-      <h4 class="en-group">Testing and admin</h4>
+      ${adminUnlocked() ? `      <h4 class="en-group">Testing and admin</h4>
       <div class="toggle"><span>Testing<br><span style="color:var(--muted);font-size:13px">${esc(testSummary(readTest(), regionName))}</span></span><button class="btn" id="oTest">Set up</button></div>
       <div class="toggle"><span>Enemy settings<br><span style="color:var(--muted);font-size:13px">${enemiesChanged() ? 'Changed on this device' : 'When enemies appear, how strong they are'}</span></span><button class="btn" id="oEnemies">Edit</button></div>
       <div class="toggle"><span>Performance meter<br><span style="color:var(--muted);font-size:13px">${perfLine()}</span></span><button class="btn" id="oPerf" aria-pressed="${perfMeterShown()}">${perfMeterShown() ? 'Hide' : 'Show'}</button></div>
+      ` : ''}
+      <h4 class="en-group">Beta reports</h4>
       <div class="toggle"><span>Problem log<br><span style="color:var(--muted);font-size:13px">${readErrorLog().length ? `${readErrorLog().length} problem(s) noted on this device` : 'No problems noted'}</span></span><button class="btn" id="oErrors">Show</button></div>
       <div class="toggle"><span>Playtest log<br><span style="color:var(--muted);font-size:13px">${playLine()}</span></span><button class="btn" id="oPlaylog">Show</button></div>
       <h4 class="en-group">Your data</h4>
@@ -795,15 +797,18 @@ export function initMenu(game: Phaser.Game): void {
         $('pClose').onclick = closePanel;
         fillSkinPicker($('oSkin') as HTMLSelectElement);
         $('oPad').onclick = openPadMap;
-        $('oEnemies').onclick = openEnemies;
-        $('oTest').onclick = openTesting;
         $('oErrors').onclick = openErrors;
-        $('oPerf').onclick = () => {
-          const on = !perfMeterShown();
-          showPerfMeter(on);
-          $('oPerf').textContent = on ? 'Hide' : 'Show';
-          $('oPerf').setAttribute('aria-pressed', String(on));
-        };
+        // Admin options: only on a device where they were turned on (see adminUnlocked).
+        if (document.getElementById('oTest')) {
+          $('oEnemies').onclick = openEnemies;
+          $('oTest').onclick = openTesting;
+          $('oPerf').onclick = () => {
+            const on = !perfMeterShown();
+            showPerfMeter(on);
+            $('oPerf').textContent = on ? 'Hide' : 'Show';
+            $('oPerf').setAttribute('aria-pressed', String(on));
+          };
+        }
         $('oBackup').onclick = saveBackup;
         $('oPlaylog').onclick = openPlayLog;
         $('oCoach').onclick = () => {
@@ -1650,7 +1655,24 @@ export function initMenu(game: Phaser.Game): void {
   } else {
     void prepareSkin(opts.skin, true);
   }
-  $('verLine').textContent = `v${APP_VERSION}`;
+  // Beta (Dec 4): the version line says so. Five taps on it turn the admin options on or off on this device.
+  adminUnlocked(); // opening the game with ?dev turns the admin options on for this device
+  $('verLine').textContent = `Beta · v${APP_VERSION}`;
+  {
+    let taps = 0;
+    let tapT = 0;
+    // Delegated (the home screen's parts can be redrawn, which would drop a listener on the element itself).
+    document.addEventListener('click', (e) => {
+      if (!(e.target as HTMLElement | null)?.closest?.('#verLine')) return;
+      const now = Date.now();
+      taps = now - tapT < 1500 ? taps + 1 : 1;
+      tapT = now;
+      if (taps < 5) return;
+      taps = 0;
+      const on = toggleAdmin();
+      $('verLine').textContent = `Beta · v${APP_VERSION} · admin ${on ? 'on' : 'off'}`;
+    });
+  }
   renderBest();
   renderDifficulty();
   renderContinue();

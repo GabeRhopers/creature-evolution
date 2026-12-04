@@ -69,7 +69,7 @@ jobs:
           - shard: world 1
             suites: playlog perf boss
           - shard: world 2
-            suites: coach offline region_twists nest
+            suites: coach offline region_twists nest beta_ui
           - shard: controls
             suites: gamepad pad_map studio_game studio_restore daynight music gates touch_layout
           - shard: sea and map

@@ -102,6 +102,11 @@ idle and rest = the new idle (seedVersion 4, hatchling 6; `VERSIONS` in `egg_hat
 belly, pink mouth), turns every pose to face right and writes `elder_croc-*.json` (framework `elder_croc`, 100x56 canvas, same
 art for all stages; hatchling by `egg_hatchling.py`). Walk = swim (`move`; its first frame is `idle` and `rest`), bite =
 `attack`, the standing poses = the level-up roar (`celebrate`), the first hurt pose = `damage`.
+**Beta step 4 (Dec 4, v0.88)**: the home screen shows a BETA tag and "Beta · vX" on the version line. Options > "Testing
+and admin" (testing, enemy settings, performance meter) is hidden from players: `adminUnlocked()` in testSettings.ts shows it
+on a device opened once with `?dev`, after five quick taps on the version line (toggles `ce.admin`; works in the installed
+app), or while a testing setting is on. "Beta reports" (problem log, playtest log) stay visible. E2E: `beta_ui.mjs`; tests that
+use the admin options set `ce.admin` first.
 **CI speed (Dec 2)**: browser suites run in 13 shards balanced by measured time (about 7-9 min each; put a new suite in a
 short shard). The `test` job builds once and uploads `dist`; shards download it (no rebuild). A suite that fails is rerun once by
 itself and only fails the shard if it fails again (a pass on retry prints a "flaky" warning: fix it). Every suite still blocks

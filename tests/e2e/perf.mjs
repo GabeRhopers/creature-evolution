@@ -40,6 +40,8 @@ await G(() => { Object.defineProperty(document, 'visibilityState', { value: 'vis
 // Options: the last session, and the toggle (remembered without ?perf)
 await G(() => window.game.scene.getScene('Game').goHome());
 await waitFor(() => document.getElementById('home').classList.contains('open'));
+// Admin options are hidden from beta players: turn them on for this device (as ?dev or 5 taps on the version would).
+await G(() => localStorage.setItem('ce.admin', '1'));
 await p.click('#cardOptions');
 ok(/Last session/.test(await G(() => document.getElementById('panel').textContent)), 'Options shows the last session');
 await p.click('#oPerf');
