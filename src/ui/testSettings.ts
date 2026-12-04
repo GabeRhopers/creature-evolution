@@ -65,3 +65,33 @@ export function testSummary(t: TestSettings, regionName: (id: string) => string)
   if (t.devButtons) parts.push('dev buttons');
   return 'On: ' + parts.join(', ');
 }
+
+// ---------------------------------------------------------------- admin tools on this device (beta, Dec 4)
+const ADMIN_KEY = 'ce.admin';
+
+/**
+ * The "Testing and admin" options (testing, enemy settings, performance meter) are hidden from beta players. They show on
+ * a device where they were turned on: by opening the game once with `?dev` in the address, or by tapping the version
+ * line on the home screen five times (handy in the installed app, where the address can't be changed). They also stay
+ * visible while a testing setting is on, so it can always be turned off.
+ */
+export function adminUnlocked(): boolean {
+  try {
+    if (new URLSearchParams(window.location.search).has('dev')) localStorage.setItem(ADMIN_KEY, '1');
+    return localStorage.getItem(ADMIN_KEY) === '1' || testActive();
+  } catch {
+    return false;
+  }
+}
+
+/** Turn the admin options on or off on this device (five taps on the version line); returns the new state. */
+export function toggleAdmin(): boolean {
+  try {
+    const on = localStorage.getItem(ADMIN_KEY) !== '1';
+    if (on) localStorage.setItem(ADMIN_KEY, '1');
+    else localStorage.removeItem(ADMIN_KEY);
+    return on;
+  } catch {
+    return false;
+  }
+}

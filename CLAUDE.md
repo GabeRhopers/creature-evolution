@@ -102,6 +102,11 @@ idle and rest = the new idle (seedVersion 4, hatchling 6; `VERSIONS` in `egg_hat
 belly, pink mouth), turns every pose to face right and writes `elder_croc-*.json` (framework `elder_croc`, 100x56 canvas, same
 art for all stages; hatchling by `egg_hatchling.py`). Walk = swim (`move`; its first frame is `idle` and `rest`), bite =
 `attack`, the standing poses = the level-up roar (`celebrate`), the first hurt pose = `damage`.
+**Beta step 4 (Dec 4, v0.88)**: the home screen shows a BETA tag and "Beta · vX" on the version line. Options > "Testing
+and admin" (testing, enemy settings, performance meter) is hidden from players: `adminUnlocked()` in testSettings.ts shows it
+on a device opened once with `?dev`, after five quick taps on the version line (toggles `ce.admin`; works in the installed
+app), or while a testing setting is on. "Beta reports" (problem log, playtest log) stay visible. E2E: `beta_ui.mjs`; tests that
+use the admin options set `ce.admin` first.
 **Trench Mountain v2 (Dec 2, v0.86)**: `tools/islands/make_mountain.py` now builds 104 x 43 (42 rows above the sea, the sky
 goes to 1400): ledges every 4 rows, a cave on the left side (rows 24-26, floor on the row-27 step) into a hidden room in the rock
 (semi shelf on row 24, gems), secret sky ledges off the right side (from row 14 up) and the lower left, 23 gems. The summit gives

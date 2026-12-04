@@ -12,6 +12,8 @@ const shots = process.env.SHOTS;
 await p.goto('http://localhost:4173/'); await G(() => localStorage.clear()); await p.reload();
 await G(() => window.addEventListener('ce:perk', () => setTimeout(() => document.querySelector('[data-perk]')?.click(), 30)));
 await waitFor(() => !!window.game?.scene.getScene('Game')?.menuMode, 60000);
+// Admin options are hidden from beta players: turn them on for this device (as ?dev or 5 taps on the version would).
+await G(() => localStorage.setItem('ce.admin', '1'));
 await G(() => document.getElementById('cardOptions').click());
 await waitFor(() => !!document.getElementById('oTest'), 5000);
 ok(await G(() => /Off/.test(document.getElementById('oTest').closest('.toggle').textContent)), 'Options has a Testing row, off by default');
