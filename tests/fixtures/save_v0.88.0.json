@@ -1,0 +1,43 @@
+{
+ "app": "creature-evolution",
+ "version": "0.88.0",
+ "exportedAt": "2026-12-04T14:23:30.561Z",
+ "keys": {
+  "ce.device": "nhoelnae",
+  "ce.save.profile": "{\"v\":1,\"kind\":\"profile\",\"savedAt\":1796394204174,\"app\":\"0.88.0\",\"device\":\"nhoelnae\",\"sum\":\"9283d8ac\",\"data\":{\"settings\":{\"music\":true,\"sfx\":true,\"difficulty\":\"normal\",\"skin\":null,\"hero\":\"crocodile\",\"padMap\":null},\"best\":{\"level\":32,\"kills\":41,\"fish\":230},\"lifetime\":{\"runs\":0,\"deaths\":{\"swallowed\":0,\"bitten\":0,\"starved\":0,\"dried\":0,\"drowned\":0}},\"slots\":{\"crocodile\":{\"active\":1,\"names\":[\"Game 1\",\"Game 2\",\"Game 3\",\"Game 4\",\"Game 5\"]}},\"achievements\":{\"first_fish\":1796394192585,\"fish_50\":1796394192585,\"kills_10\":1796394192585,\"level_5\":1796394192585,\"level_10\":1796394192585,\"level_20\":1796394192585,\"level_30\":1796394192585,\"crab\":1796394192585,\"eel\":1796394192585,\"summit\":1796394192585,\"swamp\":1796394192585}}}",
+  "ce.save.players": "{\"v\":1,\"kind\":\"players\",\"savedAt\":1796394177425,\"app\":\"0.88.0\",\"device\":\"nhoelnae\",\"sum\":\"48f58bc9\",\"data\":{\"active\":1,\"players\":[{\"id\":1,\"name\":\"Player 1\"}]}}",
+  "ce.save.profile.bak": "{\"v\":1,\"kind\":\"profile\",\"savedAt\":1796394192585,\"app\":\"0.88.0\",\"device\":\"nhoelnae\",\"sum\":\"ca09f8ef\",\"data\":{\"settings\":{\"music\":true,\"sfx\":true,\"difficulty\":\"normal\",\"skin\":null,\"hero\":\"crocodile\",\"padMap\":null},\"best\":{\"level\":0,\"kills\":0,\"fish\":0},\"lifetime\":{\"runs\":0,\"deaths\":{\"swallowed\":0,\"bitten\":0,\"starved\":0,\"dried\":0,\"drowned\":0}},\"slots\":{\"crocodile\":{\"active\":1,\"names\":[\"Game 1\",\"Game 2\",\"Game 3\",\"Game 4\",\"Game 5\"]}},\"achievements\":{\"first_fish\":1796394192585,\"fish_50\":1796394192585,\"kills_10\":1796394192585,\"level_5\":1796394192585,\"level_10\":1796394192585,\"level_20\":1796394192585,\"level_30\":1796394192585,\"crab\":1796394192585,\"eel\":1796394192585,\"summit\":1796394192585,\"swamp\":1796394192585}}}",
+  "ce.save.run.p1.crocodile.1.bak": "{\"v\":1,\"kind\":\"checkpoint\",\"savedAt\":1796394201192,\"app\":\"0.88.0\",\"device\":\"nhoelnae\",\"sum\":\"522d75ac\",\"data\":{\"species\":\"crocodile\",\"difficulty\":\"normal\",\"level\":32,\"xp\":0,\"hpRatio\":0.9901666999999982,\"stamina\":100,\"stomachRatio\":0,\"stomachBank\":0,\"x\":30500,\"y\":900,\"runTime\":2.2166633333333285,\"crabLevel\":30,\"gatesOpen\":[\"root_tangle\",\"weed_raft\",\"rock_fall\",\"trench_lip\",\"kelp_curtain\",\"ice_wall_east\",\"ice_wall_west\"],\"dayTime\":52.21666333333321,\"worldW\":114000,\"bossesBeaten\":[\"electric_eel\",\"summit\"],\"perks\":[\"belly\",\"focus\",\"belly\",\"swift\",\"belly\",\"jaws\",\"focus\",\"belly\"],\"stats\":{\"plankton\":0,\"fish\":230,\"kills\":41,\"maxLevel\":32}}}",
+  "ce.save.run.p1.crocodile.1": "{\"v\":1,\"kind\":\"checkpoint\",\"savedAt\":1796394204171,\"app\":\"0.88.0\",\"device\":\"nhoelnae\",\"sum\":\"4a75a382\",\"data\":{\"species\":\"crocodile\",\"difficulty\":\"normal\",\"level\":32,\"xp\":0,\"hpRatio\":0.9801666999999962,\"stamina\":100,\"stomachRatio\":0,\"stomachBank\":0,\"x\":30500,\"y\":900,\"runTime\":3.216663333333325,\"crabLevel\":30,\"gatesOpen\":[\"root_tangle\",\"weed_raft\",\"rock_fall\",\"trench_lip\",\"kelp_curtain\",\"ice_wall_east\",\"ice_wall_west\"],\"dayTime\":53.21666333333315,\"worldW\":114000,\"bossesBeaten\":[\"electric_eel\",\"summit\"],\"perks\":[\"belly\",\"focus\",\"belly\",\"swift\",\"belly\",\"jaws\",\"focus\",\"belly\"],\"stats\":{\"plankton\":0,\"fish\":230,\"kills\":41,\"maxLevel\":32}}}",
+  "ce.playlog": "[{\"at\":\"2026-12-04T14:23:24.172Z\",\"app\":\"0.88.0\",\"player\":\"Player 1\",\"hero\":\"crocodile\",\"seconds\":3,\"level\":32,\"startLevel\":1,\"end\":\"home\",\"kills\":41,\"fish\":230,\"coachDone\":false}]"
+ },
+ "expect": {
+  "hero": "crocodile",
+  "level": 32,
+  "perks": [
+   "belly",
+   "focus",
+   "belly",
+   "swift",
+   "belly",
+   "jaws",
+   "focus",
+   "belly"
+  ],
+  "gates": [
+   "root_tangle",
+   "weed_raft",
+   "rock_fall",
+   "trench_lip",
+   "kelp_curtain",
+   "ice_wall_east",
+   "ice_wall_west"
+  ],
+  "bosses": [
+   "electric_eel",
+   "summit"
+  ],
+  "kills": 41,
+  "crabLevel": 30
+ }
+}
