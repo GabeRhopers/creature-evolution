@@ -96,7 +96,8 @@ export class Joystick {
     if (touch) this.zone.setInteractive();
     else this.zone.disableInteractive();
     const r = BALANCE.joystick.radius;
-    this.homeX = r + 40;
+    // One hand: the resting hint sits at the bottom middle, in reach of either thumb (it can start anywhere anyway).
+    this.homeX = this.oneHand && !this.dpad ? width / 2 : r + 40;
     this.homeY = height - r - 60;
     if (!this.active) {
       this.base.setPosition(this.homeX, this.homeY);

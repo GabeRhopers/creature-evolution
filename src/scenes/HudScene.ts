@@ -545,8 +545,12 @@ export class HudScene extends Phaser.Scene {
     this.sprintLabel.setPosition(width - 70, height - 70);
     this.eatBtn.setPosition(width - 175, height - 70);
     this.eatLabel.setPosition(width - 175, height - 70);
-    this.dashBtn.setPosition(width - 122, height - 165);
-    this.dashLabel.setPosition(width - 122, height - 165);
+    // One hand (upright): the ability button moves up and right, clear of the stick hint at the bottom middle (a quick tap
+    // anywhere does the same; the button shows the cooldown).
+    const oneNow = oneHandOn(this.sys.game.device.input.touch, width, this.scale.height) && !this.joystick.dpad;
+    const [ax, ay] = oneNow ? [width - 62, height - 250] : [width - 122, height - 165];
+    this.dashBtn.setPosition(ax, ay);
+    this.dashLabel.setPosition(ax, ay);
     this.hurtFlash.setSize(width, this.scale.height);
     this.menuBtn.setPosition(width - 12, 12);
     this.clock.setPosition(width - 130, 14);
@@ -625,7 +629,7 @@ export class HudScene extends Phaser.Scene {
     this.coachT = 0;
     const r = stepCoach(this.coach, {
       moved: this.coachMoved, plankton: g.stats.plankton, fish: g.stats.fish, bites: g.playerBites, level: p.level,
-      stomach: g.stomach.ratio, hunted: g.playerHunted, touch: this.sys.game.device.input.touch, pad: pads.inUse, land: !!g.landHero && !g.landHero.amphibious,
+      stomach: g.stomach.ratio, hunted: g.playerHunted, touch: this.sys.game.device.input.touch, pad: pads.inUse, oneHand: this.oneHand && !this.joystick.dpad, land: !!g.landHero && !g.landHero.amphibious,
     }, dt);
     if (r.finished) updateCoachProfile({ done: true });
     if (r.tipSeen) updateCoachProfile({ tipsSeen: [...coachProfile().tipsSeen, r.tipSeen] });
