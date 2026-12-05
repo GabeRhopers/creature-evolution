@@ -14,7 +14,7 @@ import { Joystick } from '../ui/Joystick';
 import { PAD, padHint, pads } from '../input/gamepad';
 import { newCoach, stepCoach, type CoachState } from '../systems/coach';
 import { coachProfile, updateCoachProfile } from '../ui/coachStore';
-import { oneHandOn } from '../ui/oneHand';
+import { oneHandOn, readOneHandSide } from '../ui/oneHand';
 
 /** Help line while a controller is in use. */
 
@@ -545,8 +545,13 @@ export class HudScene extends Phaser.Scene {
     this.sprintLabel.setPosition(width - 70, height - 70);
     this.eatBtn.setPosition(width - 175, height - 70);
     this.eatLabel.setPosition(width - 175, height - 70);
-    this.dashBtn.setPosition(width - 122, height - 165);
-    this.dashLabel.setPosition(width - 122, height - 165);
+    // One hand (upright): the ability button moves up and right, clear of the stick hint at the bottom middle (a quick tap
+    // anywhere does the same; the button shows the cooldown).
+    const oneNow = oneHandOn(this.sys.game.device.input.touch, width, this.scale.height);
+    // Left thumb (Options): the button mirrors to the left side.
+    const [ax, ay] = oneNow ? [readOneHandSide() === 'left' ? 62 : width - 62, height - 250] : [width - 122, height - 165];
+    this.dashBtn.setPosition(ax, ay);
+    this.dashLabel.setPosition(ax, ay);
     this.hurtFlash.setSize(width, this.scale.height);
     this.menuBtn.setPosition(width - 12, 12);
     this.clock.setPosition(width - 130, 14);
@@ -571,10 +576,12 @@ export class HudScene extends Phaser.Scene {
     this.joystick.setOneHand(one);
     // No EAT or SPRINT buttons in one hand: eating is automatic, sprinting is a slide past the stick's edge. (Land heroes on
     // the D-pad keep them for now: biting on land and the pounce come to one hand in a later step.)
-    for (const o of [this.eatBtn, this.eatLabel, this.sprintBtn, this.sprintLabel]) o.setVisible(!one || this.joystick.dpad);
+    for (const o of [this.eatBtn, this.eatLabel, this.sprintBtn, this.sprintLabel]) o.setVisible(!one);
     this.joystick.layout(width, height, touch);
     this.baseHint = (
-      one && !this.game$?.landHero
+      one && this.joystick.dpad
+        ? 'One hand: slide sideways to walk, up to jump. Biting is automatic. Tap to pounce.'
+        : one
         ? 'One hand: slide anywhere to swim, past the ring to sprint. Eating is automatic. Tap for your stage ability.'
         : touch && this.game$?.landHero && !this.game$.landHero.amphibious
         ? 'Left thumb: arrows to walk and swim, up to jump. EAT bites animals on land. Bubbles under water give air.'
@@ -625,7 +632,7 @@ export class HudScene extends Phaser.Scene {
     this.coachT = 0;
     const r = stepCoach(this.coach, {
       moved: this.coachMoved, plankton: g.stats.plankton, fish: g.stats.fish, bites: g.playerBites, level: p.level,
-      stomach: g.stomach.ratio, hunted: g.playerHunted, touch: this.sys.game.device.input.touch, pad: pads.inUse, land: !!g.landHero && !g.landHero.amphibious,
+      stomach: g.stomach.ratio, hunted: g.playerHunted, touch: this.sys.game.device.input.touch, pad: pads.inUse, oneHand: this.oneHand, land: !!g.landHero && !g.landHero.amphibious,
     }, dt);
     if (r.finished) updateCoachProfile({ done: true });
     if (r.tipSeen) updateCoachProfile({ tipsSeen: [...coachProfile().tipsSeen, r.tipSeen] });

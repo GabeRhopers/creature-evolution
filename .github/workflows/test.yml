@@ -65,7 +65,7 @@ jobs:
           - shard: creatures 2
             suites: hud creatures areas tides kelp
           - shard: creatures 3
-            suites: fisher crowd bite_timeline stomach spawn_factors trench
+            suites: fisher crowd bite_timeline stomach spawn_factors trench one_hand_land
           - shard: world 1
             suites: playlog perf boss
           - shard: world 2

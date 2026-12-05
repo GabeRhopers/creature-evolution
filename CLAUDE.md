@@ -115,6 +115,17 @@ problem-log entries, the JS heap flat at 140-210 MB across 49 restarts, about 5,
 ~20 on screen (stars, kelp, pooled fish). 12 forced deaths (crocodile, raptor, Elder Croc, Spino) all restarted cleanly. The
 bot never died or levelled much at those levels, and it gets stuck on land with the raptor (PlayerBot is a swimmer): it checks
 stability, not balance. Frame rates in the headless software renderer (8-14) say nothing about real devices (step 2).
+**One-hand controls, part 3 (Dec 5, v0.91)**: land heroes too. The D-pad floats to where the thumb lands (`Joystick.padX/padY`;
+it rests at the bottom middle), so sliding sideways walks and up jumps; far from that point sprints; a quick tap pounces; EAT
+and SPRINT are hidden. Biting land animals is automatic (`LandLifeSystem.inReach`, a quick bite when one is at the jaws).
+Gates are gnawed automatically (`GateHost.biting` is true in one hand; a gate only acts when you are at it). Not the
+fisher's hook (`eatHeld`): automatic would free you at once, so one-hand players sprint free. Options > One-hand thumb:
+Right/Left (`ce.onehandside`) mirrors the ability button. E2E: `one_hand_land.mjs` (raptor, upright phone).
+**One-hand controls, part 2 (Dec 5, v0.90)**: held upright, `GameScene.targetZoom` fits the WIDTH (`width / 780`, 0.45 to
+1.2): about 780 px of water across (it was 650). The resting stick hint sits at the bottom middle; the ability button moves up
+and right (`width - 62, height - 250`). The coach says "Put your thumb anywhere and slide to swim" and that eating and biting
+happen by themselves (`CoachFacts.oneHand`). Auto bites are quick: `openPlayerJaw(null, false)` (no holding; held jaws slowed
+the hero up to 2 s), and only a real EAT press holds (`manual` vs `auto` in updatePlayerEating).
 **One-hand controls, part 1 (Dec 5, v0.89)**: `src/ui/oneHand.ts`; Options > One-hand controls: Auto (default: on while a touch
 screen is held upright), On, Off (`ce.onehand`). On: the stick starts ANYWHERE (the Joystick zone covers the whole screen; HUD
 buttons sit above it), sliding past `SPRINT_PAST` x the radius sprints (the ring turns gold; `stick.sprint`), a quick tap

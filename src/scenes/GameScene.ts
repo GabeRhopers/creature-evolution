@@ -615,7 +615,12 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     const st = this.player.stage;
     const ratio = (st ? st.body[0] : this.player.size) / this.player.species.baseSize;
     // Also fit the zoom to small screens (phones) so you see enough water.
-    const screenFit = Phaser.Math.Clamp(Math.min(this.scale.width, this.scale.height) / 800, 0.6, 1.2);
+    // Held upright (a phone in one hand), fit the width instead, a little further out: fish come from the sides, so you
+    // see about 780 px of water across (it was 650) and more above and below.
+    const upright = this.scale.height > this.scale.width;
+    const screenFit = upright
+      ? Phaser.Math.Clamp(this.scale.width / 780, 0.45, 1.2)
+      : Phaser.Math.Clamp(Math.min(this.scale.width, this.scale.height) / 800, 0.6, 1.2);
     return Phaser.Math.Clamp(c.baseZoom * screenFit * Math.pow(1 / ratio, c.zoomExponent), c.minZoom, c.maxZoom);
   }
 
@@ -1413,7 +1418,8 @@ export class GameScene extends Phaser.Scene implements AIWorld {
         scene: this,
         player: () => this.player,
         crabLevel: () => this.crabLevel,
-        biting: () => (this.bot ? this.bot.wantsSwallow() : this.controller.wantsSwallow()),
+        // One hand (no EAT button): gnawing a gate is automatic while you are at it.
+        biting: () => (this.bot ? this.bot.wantsSwallow() : this.controller.wantsSwallow() || this.controller.oneHand),
         groundAt: (x) => this.terrain.groundAt(x),
         surfaceY: BALANCE.world.surfaceY,
         burst: (x, y, size) => this.burst(x, y, size),
@@ -1575,6 +1581,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       inArena: () => !!this.arena,
       playing: () => !this.menuMode && !this.dead,
       inWater: () => this.landState === 'water',
+      // Not automatic in one hand (it would free you at once): one-hand players sprint free (slide past the ring).
       eatHeld: () => (this.bot ? this.bot.wantsSwallow() : this.controller.wantsSwallow()),
       stageId: () => this.player.stage?.id,
       surfaceY: BALANCE.world.surfaceY,
@@ -1809,8 +1816,13 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     const p = this.player;
     const mouth = p.mouthPoint();
     // One hand (src/ui/oneHand.ts): eating is automatic when last frame's ring said something is in reach.
-    const auto = this.controller.oneHand && !this.bot && (this.mouthState === 'canSwallow' || this.mouthState === 'canBite');
-    const acting = this.bot ? this.bot.wantsSwallow() : this.controller.wantsSwallow() || auto;
+    // On land the ring does not see land animals: ask the land life whether one is within the bite's reach.
+    const landPrey =
+      this.controller.oneHand && !this.bot && this.landState !== 'water' && !!this.landLife &&
+      this.landLife.inReach(mouth.x, mouth.y, p.mouthRadius(true) + p.size * 0.4);
+    const auto = this.controller.oneHand && !this.bot && (this.mouthState === 'canSwallow' || this.mouthState === 'canBite' || landPrey);
+    const manual = this.bot ? this.bot.wantsSwallow() : this.controller.wantsSwallow();
+    const acting = manual || auto;
     const reach = p.mouthRadius(acting);
     this.swallowCooldown -= dt;
 
@@ -1875,13 +1887,17 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     }
 
     // The bite timeline: pressing EAT opens the jaws, holding keeps them open, letting go snaps them shut.
-    const pressed = acting && !this.eatWasHeld;
-    this.eatWasHeld = acting;
+    // One hand (auto): a quick bite, no holding (held jaws would slow the hero for up to 2 s before each bite).
+    const pressed = manual && !this.eatWasHeld;
+    this.eatWasHeld = manual;
     const jb = this.pendingBites.get(this.playerCreature);
-    if (!jb && pressed && !swallowed && !p.stunned && p.biteCooldown <= 0 && !(swallowTarget && !full)) {
+    const canStart = !jb && !swallowed && !p.stunned && p.biteCooldown <= 0 && !(swallowTarget && !full);
+    if (canStart && pressed) {
       this.openPlayerJaw();
+    } else if (canStart && auto && !manual && (this.mouthState === 'canBite' || landPrey)) {
+      this.openPlayerJaw(null, false);
     } else if (jb && jb.phase !== 'recover') {
-      jb.held = acting;
+      jb.held = manual;
     }
 
     this.drawMouth(mouth, reach, acting);
