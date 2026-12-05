@@ -1418,7 +1418,8 @@ export class GameScene extends Phaser.Scene implements AIWorld {
         scene: this,
         player: () => this.player,
         crabLevel: () => this.crabLevel,
-        biting: () => (this.bot ? this.bot.wantsSwallow() : this.controller.wantsSwallow()),
+        // One hand (no EAT button): gnawing a gate is automatic while you are at it.
+        biting: () => (this.bot ? this.bot.wantsSwallow() : this.controller.wantsSwallow() || this.controller.oneHand),
         groundAt: (x) => this.terrain.groundAt(x),
         surfaceY: BALANCE.world.surfaceY,
         burst: (x, y, size) => this.burst(x, y, size),
@@ -1580,6 +1581,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       inArena: () => !!this.arena,
       playing: () => !this.menuMode && !this.dead,
       inWater: () => this.landState === 'water',
+      // Not automatic in one hand (it would free you at once): one-hand players sprint free (slide past the ring).
       eatHeld: () => (this.bot ? this.bot.wantsSwallow() : this.controller.wantsSwallow()),
       stageId: () => this.player.stage?.id,
       surfaceY: BALANCE.world.surfaceY,
@@ -1814,7 +1816,11 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     const p = this.player;
     const mouth = p.mouthPoint();
     // One hand (src/ui/oneHand.ts): eating is automatic when last frame's ring said something is in reach.
-    const auto = this.controller.oneHand && !this.bot && (this.mouthState === 'canSwallow' || this.mouthState === 'canBite');
+    // On land the ring does not see land animals: ask the land life whether one is within the bite's reach.
+    const landPrey =
+      this.controller.oneHand && !this.bot && this.landState !== 'water' && !!this.landLife &&
+      this.landLife.inReach(mouth.x, mouth.y, p.mouthRadius(true) + p.size * 0.4);
+    const auto = this.controller.oneHand && !this.bot && (this.mouthState === 'canSwallow' || this.mouthState === 'canBite' || landPrey);
     const manual = this.bot ? this.bot.wantsSwallow() : this.controller.wantsSwallow();
     const acting = manual || auto;
     const reach = p.mouthRadius(acting);
@@ -1888,7 +1894,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     const canStart = !jb && !swallowed && !p.stunned && p.biteCooldown <= 0 && !(swallowTarget && !full);
     if (canStart && pressed) {
       this.openPlayerJaw();
-    } else if (canStart && auto && !manual && this.mouthState === 'canBite') {
+    } else if (canStart && auto && !manual && (this.mouthState === 'canBite' || landPrey)) {
       this.openPlayerJaw(null, false);
     } else if (jb && jb.phase !== 'recover') {
       jb.held = manual;

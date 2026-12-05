@@ -44,3 +44,24 @@ export const TAP_SLOP = 14;
 export function isTap(ms: number, moved: number): boolean {
   return ms <= TAP_MS && moved <= TAP_SLOP;
 }
+
+/** Which thumb plays one-handed (Options): 'left' mirrors the ability button to the left side. */
+export type OneHandSide = 'right' | 'left';
+const SIDE_KEY = 'ce.onehandside';
+
+export function readOneHandSide(): OneHandSide {
+  try {
+    return localStorage.getItem(SIDE_KEY) === 'left' ? 'left' : 'right';
+  } catch {
+    return 'right';
+  }
+}
+
+export function writeOneHandSide(s: OneHandSide): void {
+  try {
+    if (s === 'left') localStorage.setItem(SIDE_KEY, 'left');
+    else localStorage.removeItem(SIDE_KEY);
+  } catch {
+    /* private mode */
+  }
+}

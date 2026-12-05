@@ -253,6 +253,29 @@ export class LandLifeSystem {
    * The jaws snap at `mouth` with `reach` (`damage` = bites' worth, 2 for a pounce): the nearest critter there is eaten; a
    * fighter loses health first and is eaten when beaten. Returns true if it hit something.
    */
+  /** Is a land animal within reach of the jaws? (No bite: one-hand auto bites ask first, Dec 5.) */
+  inReach(mx: number, my: number, reach: number): boolean {
+    return this.nearestAt(mx, my, reach) !== null;
+  }
+
+  private nearestAt(mx: number, my: number, reach: number): Critter | null {
+    let best: Critter | null = null;
+    let bd = Infinity;
+    for (const c of this.critters) {
+      if (c.gone > 0 || !c.img.visible) continue;
+      const hw = c.img.displayWidth / 2;
+      const top = c.img.y - c.img.displayHeight;
+      const nx = Phaser.Math.Clamp(mx, c.img.x - hw, c.img.x + hw);
+      const ny = Phaser.Math.Clamp(my, top, c.img.y);
+      const d = Math.hypot(nx - mx, ny - my);
+      if (d <= reach && d < bd) {
+        bd = d;
+        best = c;
+      }
+    }
+    return best;
+  }
+
   biteAt(mx: number, my: number, reach: number, damage = 1): boolean {
     let best: Critter | null = null;
     let bd = Infinity;

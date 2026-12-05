@@ -45,6 +45,9 @@ export class Joystick {
   private pad: Phaser.GameObjects.Graphics;
   private touch = false;
   private lit = '';
+  /** Where the D-pad is drawn and measured from (its home, or where a one-hand thumb landed). */
+  private padX = 0;
+  private padY = 0;
 
   constructor(
     scene: Phaser.Scene,
@@ -73,6 +76,12 @@ export class Joystick {
       }
       this.setVisualActive(true);
       this.onGrab(p.id);
+      // One hand on land: the D-pad floats to where the thumb lands (slide sideways to walk, up to jump).
+      if (this.dpad && this.oneHand) {
+        this.padX = p.x;
+        this.padY = p.y;
+        this.drawPad('');
+      }
       if (this.dpad) this.track(p);
     });
     scene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
@@ -80,7 +89,7 @@ export class Joystick {
     });
     scene.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (p.id !== this.pointerId) return;
-      const tap = this.oneHand && !this.dpad && isTap((p.time || performance.now()) - this.downAt, this.moved);
+      const tap = this.oneHand && isTap((p.time || performance.now()) - this.downAt, this.moved);
       this.release();
       if (tap) this.onTap();
     });
@@ -92,13 +101,17 @@ export class Joystick {
     this.width = width;
     this.height = height;
     // Two thumbs: the left half. One hand: the whole screen (the HUD buttons, drawn above, still get their own touches).
-    this.zone.setSize(this.oneHand && !this.dpad ? width : width * 0.5, height).setVisible(touch);
+    this.zone.setSize(this.oneHand ? width : width * 0.5, height).setVisible(touch);
     if (touch) this.zone.setInteractive();
     else this.zone.disableInteractive();
     const r = BALANCE.joystick.radius;
     // One hand: the resting hint sits at the bottom middle, in reach of either thumb (it can start anywhere anyway).
-    this.homeX = this.oneHand && !this.dpad ? width / 2 : r + 40;
+    this.homeX = this.oneHand ? width / 2 : r + 40;
     this.homeY = height - r - 60;
+    if (!this.active) {
+      this.padX = this.homeX;
+      this.padY = this.homeY;
+    }
     if (!this.active) {
       this.base.setPosition(this.homeX, this.homeY);
       this.knob.setPosition(this.homeX, this.homeY);
@@ -136,7 +149,7 @@ export class Joystick {
     const g = this.pad;
     const r = BALANCE.joystick.radius;
     const w = r * 0.62;
-    g.clear().setPosition(this.homeX, this.homeY);
+    g.clear().setPosition(this.padX, this.padY);
     g.fillStyle(0x0a2236, 0.45).fillRoundedRect(-w / 2, -r, w, r * 2, 8).fillRoundedRect(-r, -w / 2, r * 2, w, 8);
     g.lineStyle(3, 0xffffff, this.active ? 0.8 : 0.45).strokeRoundedRect(-w / 2, -r, w, r * 2, 8).strokeRoundedRect(-r, -w / 2, r * 2, w, 8);
     const arrow = (dir: string, ax: number, ay: number) => {
@@ -158,8 +171,12 @@ export class Joystick {
   private track(p: Phaser.Input.Pointer): void {
     const r = BALANCE.joystick.radius;
     if (this.dpad) {
-      const dx = p.x - this.homeX;
-      const dy = p.y - this.homeY;
+      const dx = p.x - this.padX;
+      const dy = p.y - this.padY;
+      this.moved = Math.max(this.moved, Math.hypot(p.x - this.downX, p.y - this.downY));
+      // One hand: far from where the thumb landed sprints (on land too).
+      const far = this.oneHand && Math.hypot(dx, dy) > r * SPRINT_PAST;
+      if (far !== this.sprint) this.sprint = far;
       if (Math.hypot(dx, dy) < r * 0.22) {
         this.x = 0;
         this.y = 0;
@@ -222,6 +239,8 @@ export class Joystick {
     this.base.setPosition(this.homeX, this.homeY);
     this.knob.setPosition(this.homeX, this.homeY);
     this.setVisualActive(false);
+    this.padX = this.homeX;
+    this.padY = this.homeY;
     if (this.dpad) this.drawPad('');
     this.onRelease(id);
   }
