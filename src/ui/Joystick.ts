@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../data';
+import { isTap, SPRINT_PAST } from './oneHand';
 
 /**
  * Floating virtual joystick (touch). Put a thumb anywhere on the LEFT half of
@@ -16,6 +17,19 @@ export class Joystick {
   strength = 0;
   /** Pointer currently driving the stick (-1 = none). */
   pointerId = -1;
+  /**
+   * One-hand mode (Dec 5, src/ui/oneHand.ts): the stick can start anywhere on screen (the HUD buttons sit above it), sliding
+   * past its edge sprints, and a quick tap without sliding calls `onTap` (the stage ability).
+   */
+  oneHand = false;
+  /** True while the thumb is past the stick's edge in one-hand mode. */
+  sprint = false;
+  private downAt = 0;
+  private downX = 0;
+  private downY = 0;
+  private moved = 0;
+  private width = 0;
+  private height = 0;
 
   private base: Phaser.GameObjects.Arc;
   private knob: Phaser.GameObjects.Arc;
@@ -36,6 +50,7 @@ export class Joystick {
     scene: Phaser.Scene,
     private onGrab: (pointerId: number) => void,
     private onRelease: (pointerId: number) => void,
+    private onTap: () => void = () => {},
   ) {
     const r = BALANCE.joystick.radius;
     // Invisible touch area on the left half, under the HUD buttons.
@@ -48,6 +63,10 @@ export class Joystick {
       if (this.pointerId !== -1) return;
       this.pointerId = p.id;
       this.active = true;
+      this.downAt = p.time || performance.now();
+      this.downX = p.x;
+      this.downY = p.y;
+      this.moved = 0;
       if (!this.dpad) {
         this.base.setPosition(p.x, p.y);
         this.knob.setPosition(p.x, p.y);
@@ -60,14 +79,20 @@ export class Joystick {
       if (p.id === this.pointerId) this.track(p);
     });
     scene.input.on('pointerup', (p: Phaser.Input.Pointer) => {
-      if (p.id === this.pointerId) this.release();
+      if (p.id !== this.pointerId) return;
+      const tap = this.oneHand && !this.dpad && isTap((p.time || performance.now()) - this.downAt, this.moved);
+      this.release();
+      if (tap) this.onTap();
     });
     this.setVisualActive(false);
   }
 
   /** Lay out for the current screen size; only shown on touch devices. */
   layout(width: number, height: number, touch: boolean): void {
-    this.zone.setSize(width * 0.5, height).setVisible(touch);
+    this.width = width;
+    this.height = height;
+    // Two thumbs: the left half. One hand: the whole screen (the HUD buttons, drawn above, still get their own touches).
+    this.zone.setSize(this.oneHand && !this.dpad ? width : width * 0.5, height).setVisible(touch);
     if (touch) this.zone.setInteractive();
     else this.zone.disableInteractive();
     const r = BALANCE.joystick.radius;
@@ -79,6 +104,14 @@ export class Joystick {
     }
     this.touch = touch;
     this.showMode();
+  }
+
+  /** Switch one-hand mode on or off (the HUD does, from the setting and how the screen is held). */
+  setOneHand(on: boolean): void {
+    if (on === this.oneHand) return;
+    if (this.active) this.release();
+    this.oneHand = on;
+    if (this.width) this.layout(this.width, this.height, this.touch);
   }
 
   /** Switch between the floating stick and the retro D-pad. */
@@ -151,6 +184,13 @@ export class Joystick {
     let dx = p.x - this.base.x;
     let dy = p.y - this.base.y;
     const len = Math.hypot(dx, dy);
+    this.moved = Math.max(this.moved, Math.hypot(p.x - this.downX, p.y - this.downY));
+    // One hand: past the edge sprints (the base ring turns gold to show it).
+    const sprint = this.oneHand && len > r * SPRINT_PAST;
+    if (sprint !== this.sprint) {
+      this.sprint = sprint;
+      this.base.setStrokeStyle(3, sprint ? 0xfee761 : 0xffffff, sprint ? 0.95 : 0.35);
+    }
     if (len > r) {
       dx = (dx / len) * r;
       dy = (dy / len) * r;
@@ -176,6 +216,8 @@ export class Joystick {
     this.x = 0;
     this.y = 0;
     this.strength = 0;
+    if (this.sprint) this.base.setStrokeStyle(3, 0xffffff, 0.35);
+    this.sprint = false;
     this.base.setPosition(this.homeX, this.homeY);
     this.knob.setPosition(this.homeX, this.homeY);
     this.setVisualActive(false);

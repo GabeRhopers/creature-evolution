@@ -4,6 +4,7 @@
 // fish run live, with no player. PLAY starts a run; CONTINUE picks up a saved
 // one; HOME (pause or death screen) returns here. Settings, records and the
 // run checkpoint go through the SaveManager (src/save).
+import { readOneHand, writeOneHand, type OneHandMode } from './oneHand';
 import { adminUnlocked, readTest, testSummary, toggleAdmin, writeTest, TEST_LEVELS } from './testSettings';
 import type Phaser from 'phaser';
 import { ALL_SPECIES_LOOKS, ALL_STAGE_SKINS, BALANCE, DEFAULT_HERO, HEROES, SPECIES, heroStages, isHero, landHeroOf, legendLevel, tideName, tideOf, type DifficultyName } from '../data';
@@ -772,6 +773,7 @@ export function initMenu(game: Phaser.Game): void {
     openPanel(
       `<h3>Options</h3>${optionsHtml()}
       <div class="toggle"><span>Your crocodile<br><span style="color:var(--muted);font-size:13px">Drawings from Sprite Studio</span></span><select id="oSkin" aria-label="Your crocodile"><option value="">Grows with each stage</option></select></div>
+      <div class="toggle"><span>One-hand controls<br><span style="color:var(--muted);font-size:13px">Slide anywhere to swim, eating is automatic, tap for your ability</span></span><select id="oOneHand" aria-label="One-hand controls"><option value="auto">Auto (phone upright)</option><option value="on">On</option><option value="off">Off</option></select></div>
       <div class="toggle"><span>Controller buttons<br><span style="color:var(--muted);font-size:13px">Choose which button does what</span></span><button class="btn" id="oPad">Set up</button></div>
       <div class="toggle"><span>Tips for new players<br><span style="color:var(--muted);font-size:13px">${opts.coachDone ? 'Done. Show them again on the next run' : 'They show on your next run'}</span></span><button class="btn" id="oCoach"${opts.coachDone ? '' : ' disabled'}>Show again</button></div>
       ${adminUnlocked() ? `      <h4 class="en-group">Testing and admin</h4>
@@ -797,6 +799,12 @@ export function initMenu(game: Phaser.Game): void {
         $('pClose').onclick = closePanel;
         fillSkinPicker($('oSkin') as HTMLSelectElement);
         $('oPad').onclick = openPadMap;
+        const oh = $('oOneHand') as HTMLSelectElement;
+        oh.value = readOneHand();
+        oh.onchange = () => {
+          writeOneHand(oh.value as OneHandMode);
+          hud()?.relayout();
+        };
         $('oErrors').onclick = openErrors;
         // Admin options: only on a device where they were turned on (see adminUnlocked).
         if (document.getElementById('oTest')) {

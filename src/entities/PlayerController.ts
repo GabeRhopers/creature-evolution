@@ -23,7 +23,9 @@ export class PlayerController {
   /** Set (once per tap) by the HUD's DASH button; consumed by consumeDash(). */
   uiDash = false;
   /** Virtual joystick output (set by the HUD every frame). */
-  stick = { active: false, x: 0, y: 0, strength: 0 };
+  stick = { active: false, x: 0, y: 0, strength: 0, sprint: false };
+  /** One-hand controls on (the HUD sets it): eating is automatic when something is in reach. */
+  oneHand = false;
   /** Pointer ids currently owned by HUD buttons (ignored for steering). */
   readonly uiPointers = new Set<number>();
 
@@ -74,6 +76,7 @@ export class PlayerController {
       dx = this.stick.x;
       dy = this.stick.y;
       strength = this.stick.strength;
+      if (this.stick.sprint) sprint = true; // one hand: thumb past the stick's edge
     }
 
     // Pointer steering (mouse button held, or a finger on screen).

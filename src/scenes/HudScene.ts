@@ -14,6 +14,7 @@ import { Joystick } from '../ui/Joystick';
 import { PAD, padHint, pads } from '../input/gamepad';
 import { newCoach, stepCoach, type CoachState } from '../systems/coach';
 import { coachProfile, updateCoachProfile } from '../ui/coachStore';
+import { oneHandOn } from '../ui/oneHand';
 
 /** Help line while a controller is in use. */
 
@@ -177,6 +178,7 @@ export class HudScene extends Phaser.Scene {
       this,
       (id) => this.game$.controller.uiPointers.add(id),
       (id) => this.game$.controller.uiPointers.delete(id),
+      () => (this.game$.controller.uiDash = true), // one hand: a quick tap uses the stage ability
     );
 
     // Touch buttons. Each reserves its pointer so it does not steer the fish.
@@ -530,6 +532,11 @@ export class HudScene extends Phaser.Scene {
       .map((id, i) => this.add.image(12 + i * 20, 98, 'perk_' + id).setOrigin(0, 0).setScale(1).setAlpha(0.9));
   }
 
+  /** Lay the HUD out again (a control setting changed). */
+  relayout(): void {
+    this.layout();
+  }
+
   private layout(): void {
     const { width } = this.scale;
     // Keep the touch controls above a bottom bar or home indicator that covers the page.
@@ -557,9 +564,19 @@ export class HudScene extends Phaser.Scene {
     this.bannerHint.setPosition(width / 2, height * 0.28 + 34).setWordWrapWidth(Math.min(560, width - 40));
     this.hint.setPosition(16, height - 28);
     const touch = this.sys.game.device.input.touch;
+    // One-hand controls (src/ui/oneHand.ts): auto = on while a touch screen is held upright.
+    const one = oneHandOn(touch, width, this.scale.height);
+    this.oneHand = one;
+    if (this.game$?.controller) this.game$.controller.oneHand = one;
+    this.joystick.setOneHand(one);
+    // No EAT or SPRINT buttons in one hand: eating is automatic, sprinting is a slide past the stick's edge. (Land heroes on
+    // the D-pad keep them for now: biting on land and the pounce come to one hand in a later step.)
+    for (const o of [this.eatBtn, this.eatLabel, this.sprintBtn, this.sprintLabel]) o.setVisible(!one || this.joystick.dpad);
     this.joystick.layout(width, height, touch);
     this.baseHint = (
-      touch && this.game$?.landHero && !this.game$.landHero.amphibious
+      one && !this.game$?.landHero
+        ? 'One hand: slide anywhere to swim, past the ring to sprint. Eating is automatic. Tap for your stage ability.'
+        : touch && this.game$?.landHero && !this.game$.landHero.amphibious
         ? 'Left thumb: arrows to walk and swim, up to jump. EAT bites animals on land. Bubbles under water give air.'
         : touch
         ? 'Left thumb: joystick to swim. EAT: green ring = swallow, orange = bite. The round button is your stage ability.'
@@ -570,6 +587,8 @@ export class HudScene extends Phaser.Scene {
   }
 
   private baseHint = '';
+  /** One-hand controls on (see layout). */
+  oneHand = false;
 
   // ---------------------------------------------------------------- first-minutes coach (src/systems/coach.ts)
   private coachText!: Phaser.GameObjects.Text;
@@ -661,6 +680,8 @@ export class HudScene extends Phaser.Scene {
     c.x = this.joystick.x;
     c.y = this.joystick.y;
     c.strength = this.joystick.strength;
+    c.sprint = this.joystick.sprint;
+    g.controller.oneHand = this.oneHand; // a new run makes a new controller
     this.hpFill.width = (BAR_W - 2) * Phaser.Math.Clamp(p.hp / p.maxHp, 0, 1);
     this.hpBack.setStrokeStyle(2, p.wounded ? HUD.hp : HUD.edge, p.wounded ? 0.6 + 0.4 * Math.sin(this.time.now / 100) : 1);
     const ratio = p.stamina / BALANCE.stamina.max;

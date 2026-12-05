@@ -1808,7 +1808,9 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   private updatePlayerEating(dt: number): void {
     const p = this.player;
     const mouth = p.mouthPoint();
-    const acting = this.bot ? this.bot.wantsSwallow() : this.controller.wantsSwallow();
+    // One hand (src/ui/oneHand.ts): eating is automatic when last frame's ring said something is in reach.
+    const auto = this.controller.oneHand && !this.bot && (this.mouthState === 'canSwallow' || this.mouthState === 'canBite');
+    const acting = this.bot ? this.bot.wantsSwallow() : this.controller.wantsSwallow() || auto;
     const reach = p.mouthRadius(acting);
     this.swallowCooldown -= dt;
 
