@@ -3293,10 +3293,10 @@
         "ringColor": "#2ce8f5",
         "special": {
           "kind": "breach",
-          "every": 8,
+          "every": 10,
           "radius": 300,
           "telegraph": 1.0,
-          "hpFraction": 0.14,
+          "hpFraction": 0.12,
           "stunSeconds": 0.5,
           "label": "CRASH DIVE!"
         },
