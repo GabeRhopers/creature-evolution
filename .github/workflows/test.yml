@@ -71,7 +71,7 @@ jobs:
           - shard: world 2
             suites: coach offline region_twists nest beta_ui
           - shard: controls
-            suites: gamepad pad_map studio_game studio_restore daynight music gates touch_layout
+            suites: gamepad pad_map studio_game studio_restore daynight music gates touch_layout one_hand
           - shard: sea and map
             suites: terrain world land islands structures map map_edit mountain
     steps:

@@ -115,6 +115,13 @@ problem-log entries, the JS heap flat at 140-210 MB across 49 restarts, about 5,
 ~20 on screen (stars, kelp, pooled fish). 12 forced deaths (crocodile, raptor, Elder Croc, Spino) all restarted cleanly. The
 bot never died or levelled much at those levels, and it gets stuck on land with the raptor (PlayerBot is a swimmer): it checks
 stability, not balance. Frame rates in the headless software renderer (8-14) say nothing about real devices (step 2).
+**One-hand controls, part 1 (Dec 5, v0.89)**: `src/ui/oneHand.ts`; Options > One-hand controls: Auto (default: on while a touch
+screen is held upright), On, Off (`ce.onehand`). On: the stick starts ANYWHERE (the Joystick zone covers the whole screen; HUD
+buttons sit above it), sliding past `SPRINT_PAST` x the radius sprints (the ring turns gold; `stick.sprint`), a quick tap
+(`isTap`: under 260 ms, under 14 px) uses the stage ability (`uiDash`), and eating is automatic (GameScene.updatePlayerEating
+acts when last frame's `mouthState` was canSwallow or canBite); EAT and SPRINT are hidden (kept while the land D-pad shows,
+until part 3). HudScene sets `controller.oneHand` every frame (a new run makes a new controller). E2E: `one_hand.mjs` (a
+390x844 touch phone, CDP touches). Next: part 2 upright layout, part 3 land heroes and the left-hand option.
 **Beta step 4 (Dec 4, v0.88)**: the home screen shows a BETA tag and "Beta · vX" on the version line. Options > "Testing
 and admin" (testing, enemy settings, performance meter) is hidden from players: `adminUnlocked()` in testSettings.ts shows it
 on a device opened once with `?dev`, after five quick taps on the version line (toggles `ce.admin`; works in the installed
