@@ -731,5 +731,11 @@ invulnerability. Armor per species (`armor` in species.json).
   5. Saves survive updates: a save file from today kept as a test fixture that every future version must load
   6. Long-run stability: the bot plays every hero in every region; zero page errors
   7. Balance pass: first three regions, hero fairness, the three bosses (numbers only)
+     Done in part (Dec 5, v0.92.0), by stat math (power = health / (1 - armor) x bite; the bot ran too slowly here to
+     measure fights). Croc (starter) bite 8 -> 8.5 (Spino beat it on every stat); Mosa health 50 -> 52 and Shark
+     46 -> 48 (weakest two); Elder Croc health 58 -> 54 (was about 33% above the middle); Spino 54 -> 52. Spread now
+     about 460 to 655 (was 445 to 705); faster heroes stay a bit lower. Old Orca's crash dive every 8 -> 10 s and
+     0.14 -> 0.12 of health (it hit about 2.4x harder per second than the Electric Eel). First three regions: no
+     change until phone play-testers report (step 3).
   8. Optional: Android APK (the web link already works offline)
 - Later (not development): art origins check, the name, a feedback form, a note for testers, itch.io page, link preview.
