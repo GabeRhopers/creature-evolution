@@ -133,6 +133,12 @@ buttons sit above it), sliding past `SPRINT_PAST` x the radius sprints (the ring
 acts when last frame's `mouthState` was canSwallow or canBite); EAT and SPRINT are hidden (kept while the land D-pad shows,
 until part 3). HudScene sets `controller.oneHand` every frame (a new run makes a new controller). E2E: `one_hand.mjs` (a
 390x844 touch phone, CDP touches). Next: part 2 upright layout, part 3 land heroes and the left-hand option.
+**Beta step 3 (Dec 11, v0.93)**: first visit on a phone. BootScene no longer loads the recorded track; HudScene
+`loadMusicFile` downloads `MUSIC_FILE` (src/assets.ts) after the home screen shows and `Music.setFile` starts it if its mood
+(Sunny Reef) is already on (quiet until then). Coach (src/systems/coach.ts): land heroes (`CoachFacts.land`) skip
+'plankton' and get "Walk up to a small animal and ..." for 'swallow' (a land animal eaten = `stats.fish`++ and a bite, so
+'bite' passes too); tips are functions of the facts; 'air' (once) when a land hero is in the water (`inWater`); 'hunted'
+says "Run away" on land. The HUD help line has origin (0, 1) and wraps at `width - 32`.
 **Beta step 4 (Dec 4, v0.88)**: the home screen shows a BETA tag and "Beta · vX" on the version line. Options > "Testing
 and admin" (testing, enemy settings, performance meter) is hidden from players: `adminUnlocked()` in testSettings.ts shows it
 on a device opened once with `?dev`, after five quick taps on the version line (toggles `ce.admin`; works in the installed
@@ -727,6 +733,10 @@ invulnerability. Armor per species (`armor` in species.json).
   1. Freeze and clean up (this roadmap; the perk safety net deployed; the gates test charges like a player)
   2. Speed check on the iPad and a cheap Android phone (`?perf=1`); an automatic low-detail mode if it stutters
   3. First visit on a phone: load time, the tutorial for a brand-new player (land heroes too), a "turn your phone" hint
+     Done (Dec 11, v0.93.0, needs a real phone to confirm): the music file (0.5 MB) loads after the home screen, so the
+     first load drops from about 1.3 MB to about 0.75 MB (gzip); land heroes skip the plankton step and learn to eat a
+     small animal; a one-time air tip on a land hero's first swim; the help line wraps on narrow screens; "turn your
+     phone" shows only when held upright with One-hand controls Off (Auto plays upright). E2E: `first_visit.mjs`.
   4. Beta cleanup: "Testing and admin" only with `?dev`; "Beta" and the version on the title screen
   5. Saves survive updates: a save file from today kept as a test fixture that every future version must load
   6. Long-run stability: the bot plays every hero in every region; zero page errors

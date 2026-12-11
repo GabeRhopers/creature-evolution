@@ -22,6 +22,8 @@ export interface CoachFacts {
   oneHand?: boolean;
   /** A land hero (walks on islands; the touch control is a D-pad). */
   land?: boolean;
+  /** The player is in the water now (a land hero holding its breath). */
+  inWater?: boolean;
 }
 
 export interface CoachStep {
@@ -31,11 +33,14 @@ export interface CoachStep {
 }
 
 const eat = (f: CoachFacts) => (f.pad ? 'press A' : f.touch ? 'tap EAT' : 'press Space');
+const bite = (f: CoachFacts) => (f.pad ? 'press A to bite it' : f.touch ? 'tap EAT to bite it' : 'press Space to bite it');
 const hold = (f: CoachFacts) => (f.pad ? 'hold A' : f.touch ? 'hold EAT' : 'hold Space');
 export const COACH_STEPS: CoachStep[] = [
   { id: 'swim', text: (f) => (f.land ? (f.pad ? 'Walk with the left stick, up to jump' : f.oneHand ? 'Put your thumb anywhere: slide sideways to walk, up to jump' : f.touch ? 'Walk with the arrows on the left, up to jump' : 'Walk with the arrow keys, up to jump') : f.pad ? 'Swim with the left stick' : f.oneHand ? 'Put your thumb anywhere and slide to swim' : f.touch ? 'Use the joystick on the left to swim' : 'Swim with the arrow keys or WASD'), done: (f) => f.moved >= 400 },
-  { id: 'plankton', text: () => 'Swim through the glowing dots to eat plankton', done: (f) => f.plankton >= 5 },
-  { id: 'swallow', text: (f) => (f.oneHand ? 'A GREEN ring means you can swallow it: get close and you eat it' : `A GREEN ring means you can swallow it: swim close and ${eat(f)}`), done: (f) => f.fish >= 1 },
+  // Land heroes start on an island with no plankton (beta step 3, Dec 11): they skip this step.
+  { id: 'plankton', text: () => 'Swim through the glowing dots to eat plankton', done: (f) => !!f.land || f.plankton >= 5 },
+  // On land, eating a small animal counts as a fish (LandLifeSystem -> host.eat) and is a bite, so it also skips 'bite'.
+  { id: 'swallow', text: (f) => (f.land ? (f.oneHand ? 'Walk up to a small animal and you bite it' : `Walk up to a small animal and ${bite(f)}`) : f.oneHand ? 'A GREEN ring means you can swallow it: get close and you eat it' : `A GREEN ring means you can swallow it: swim close and ${eat(f)}`), done: (f) => f.fish >= 1 },
   // Bites (Nov 27): pressing opens the jaws, letting go snaps them shut; holding longer bites harder.
   { id: 'bite', text: (f) => (f.oneHand ? 'An ORANGE ring means too big to swallow: go right up to it and you bite' : `An ORANGE ring means too big to swallow: ${hold(f)} to open wide, let go to bite`), done: (f) => f.bites >= 1 },
   { id: 'grow', text: () => 'Keep eating to fill the star bar and level up', done: (f) => f.level >= 2 },
@@ -45,12 +50,14 @@ export const COACH_DONE_TEXT = 'Nice! Keep growing. At level 10 the Checkpoint C
 
 export interface CoachTip {
   id: string;
-  text: string;
+  text: (f: CoachFacts) => string;
   when: (f: CoachFacts) => boolean;
 }
 export const COACH_TIPS: CoachTip[] = [
-  { id: 'stomach', text: 'Your stomach is full: slow down and rest to digest', when: (f) => f.stomach >= 0.9 },
-  { id: 'hunted', text: 'Something is hunting you! Swim away or hide in kelp', when: (f) => f.hunted },
+  { id: 'stomach', text: () => 'Your stomach is full: slow down and rest to digest', when: (f) => f.stomach >= 0.9 },
+  { id: 'hunted', text: (f) => (f.land && !f.inWater ? 'Something is hunting you! Run away or jump to safety' : 'Something is hunting you! Swim away or hide in kelp'), when: (f) => f.hunted },
+  // A land hero's first swim: its air runs out (beta step 3, Dec 11).
+  { id: 'air', text: () => 'In the sea you hold your breath: get back on land or find bubbles before your air runs out', when: (f) => !!f.land && !!f.inWater },
 ];
 
 export interface CoachState {
@@ -89,7 +96,7 @@ export function stepCoach(s: CoachState, f: CoachFacts, dt: number): { text: str
   }
   if (s.tip) {
     s.tip.left -= dt;
-    if (s.tip.left > 0) return { text: COACH_TIPS.find((t) => t.id === s.tip!.id)!.text, finished, tipSeen };
+    if (s.tip.left > 0) return { text: COACH_TIPS.find((t) => t.id === s.tip!.id)!.text(f), finished, tipSeen };
     s.tip = null;
   }
   const next = COACH_TIPS.find((t) => !s.tipsSeen.includes(t.id) && t.when(f));
@@ -97,7 +104,7 @@ export function stepCoach(s: CoachState, f: CoachFacts, dt: number): { text: str
     s.tipsSeen.push(next.id);
     s.tip = { id: next.id, left: TIP_SECONDS };
     tipSeen = next.id;
-    return { text: next.text, finished, tipSeen };
+    return { text: next.text(f), finished, tipSeen };
   }
   return { text: '', finished, tipSeen };
 }

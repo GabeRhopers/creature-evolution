@@ -17,8 +17,7 @@ export class BootScene extends Phaser.Scene {
     this.load.on('loaderror', (file: Phaser.Loader.File) => this.failed.push(file.key));
 
     this.load.atlas(ATLAS, 'assets/atlas.png', 'assets/atlas.json');
-    // Music: "Aquaria" by cynicmusic (CC0), see CREDITS.md. MP3 plays everywhere incl. iOS Safari.
-    this.load.audio('music', 'assets/audio/music-aquaria.mp3');
+    // Music ("Aquaria", MUSIC_FILE) is NOT loaded here: HudScene downloads it after the home screen shows (beta step 3).
     // Pixel looks of the reef fish (Sprite Studio starter designs).
     for (const look of ALL_SPECIES_LOOKS) this.load.json('look:' + look, `studio/seeds/${look}.json`);
   }

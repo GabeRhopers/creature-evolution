@@ -41,6 +41,32 @@ describe('first minutes coach', () => {
     expect(stepCoach(s, F({ stomach: 0.95 }), 0.25).text).toBe('');
     expect(stepCoach(s, F({ hunted: true }), 0.25).text).toMatch(/hunting you/);
   });
+  // Beta step 3 (Dec 11): a brand-new player who picks a land hero starts on an island, with no plankton there.
+  it('land heroes learn to walk, eat a small animal and level up (no plankton step)', () => {
+    const s = newCoach(false);
+    const L = (o: Partial<CoachFacts> = {}) => F({ land: true, ...o });
+    expect(stepCoach(s, L(), 0.25).text).toMatch(/arrows on the left, up to jump/);
+    expect(stepCoach(s, L({ moved: 500 }), 0.25).text).toBe('Walk up to a small animal and tap EAT to bite it');
+    // eating an animal on land counts as a fish and a bite: straight to levelling up
+    expect(stepCoach(s, L({ moved: 500, fish: 1, bites: 1 }), 0.25).text).toMatch(/level up/);
+    expect(stepCoach(s, L({ moved: 500, fish: 1, bites: 1, level: 2 }), 0.25).finished).toBe(true);
+  });
+  it('land heroes: the words follow the controls', () => {
+    const at = (o: Partial<CoachFacts>) => stepCoach(newCoach(false), F({ land: true, moved: 500, ...o }), 0).text;
+    expect(at({ touch: false })).toBe('Walk up to a small animal and press Space to bite it');
+    expect(at({ pad: true })).toBe('Walk up to a small animal and press A to bite it');
+    expect(at({ oneHand: true })).toBe('Walk up to a small animal and you bite it');
+  });
+  it('a land hero in the sea is told about its air once; the hunted tip fits where it is', () => {
+    const s = newCoach(true);
+    const r = stepCoach(s, F({ land: true, inWater: true }), 0.25);
+    expect(r.tipSeen).toBe('air');
+    expect(r.text).toMatch(/hold your breath/);
+    expect(newCoach(true).tipsSeen).toEqual([]);
+    expect(stepCoach(newCoach(true), F({ inWater: true }), 0.25).text).toBe(''); // sea creatures never see it
+    expect(stepCoach(newCoach(true), F({ land: true, hunted: true }), 0.25).text).toMatch(/Run away/);
+    expect(stepCoach(newCoach(true), F({ land: true, inWater: true, hunted: true }), 0.25).text).toMatch(/Swim away/);
+  });
   it('tips wait until the steps are done', () => {
     const s = newCoach(false, []);
     expect(stepCoach(s, F({ hunted: true }), 0.25).text).toBe(COACH_STEPS[0].text(F()));

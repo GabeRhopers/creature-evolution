@@ -2,6 +2,7 @@ import { readTest } from '../ui/testSettings';
 import { safeBottom } from '../ui/safeArea';
 import Phaser from 'phaser';
 import { Music } from '../audio/Music';
+import { MUSIC_FILE } from '../assets';
 import { saves } from '../save';
 import { PERK_ICONS, perkIconCanvas } from '../ui/perkIcons';
 import { BALANCE, legendLevel, tideOf } from '../data';
@@ -227,10 +228,9 @@ export class HudScene extends Phaser.Scene {
     this.sfxOn = o.sfx;
     this.game$.sfx.setMuted(!this.sfxOn);
 
-    if (this.cache.audio.exists('music')) this.music = this.sound.add('music', { loop: true, volume: BALANCE.audio.musicVolume });
     // Soundtrack: the recorded track plus generated moods (region, time of day, depth, crab).
     this.soundtrack = new Music(this.sound, this.tweens);
-    this.soundtrack.setFile(this.music);
+    this.loadMusicFile();
     this.soundtrack.setEnabled(this.musicOn);
     this.growBtn = this.makeTapButton('DEV: GROW +1', () => this.game$.player.setLevel(this.game$.player.level + 1));
     this.gearBtn.setVisible(this.dev);
@@ -238,6 +238,23 @@ export class HudScene extends Phaser.Scene {
 
     this.layout();
     this.scale.on('resize', () => this.layout());
+  }
+
+  /**
+   * The recorded track (about 0.5 MB) is not part of the first load any more (beta step 3, Dec 11): the home screen
+   * shows without it and it downloads in the background; Sunny Reef (the file's mood) is quiet until it arrives.
+   * A failed download is fine: the game plays the generated moods only.
+   */
+  private loadMusicFile(): void {
+    const attach = () => {
+      if (!this.cache.audio.exists('music') || this.music) return;
+      this.music = this.sound.add('music', { loop: true, volume: BALANCE.audio.musicVolume });
+      this.soundtrack?.setFile(this.music);
+    };
+    if (this.cache.audio.exists('music')) return attach();
+    this.load.audio('music', MUSIC_FILE);
+    this.load.once('complete', attach);
+    this.load.start();
   }
 
   // ------------------------------------------------------------ public API
@@ -567,7 +584,9 @@ export class HudScene extends Phaser.Scene {
     this.deathHome.setPosition(width / 2 + 100, height * 0.4 + 170);
     this.banner.setPosition(width / 2, height * 0.28).setWordWrapWidth(width - 60).setAlign('center');
     this.bannerHint.setPosition(width / 2, height * 0.28 + 34).setWordWrapWidth(Math.min(560, width - 40));
-    this.hint.setPosition(16, height - 28);
+    // The help line wraps on a narrow (upright) phone and grows upward from the bottom, so it is never cut off (beta
+    // step 3, Dec 11: on a 390 px wide phone the one-line hints ran off the right edge).
+    this.hint.setOrigin(0, 1).setPosition(16, height - 13).setWordWrapWidth(width - 32);
     const touch = this.sys.game.device.input.touch;
     // One-hand controls (src/ui/oneHand.ts): auto = on while a touch screen is held upright.
     const one = oneHandOn(touch, width, this.scale.height);
@@ -583,6 +602,9 @@ export class HudScene extends Phaser.Scene {
         ? 'One hand: slide sideways to walk, up to jump. Biting is automatic. Tap to pounce.'
         : one
         ? 'One hand: slide anywhere to swim, past the ring to sprint. Eating is automatic. Tap for your stage ability.'
+        : touch && this.scale.height > width
+        ? // Upright with One-hand controls set to Off: the two-thumb buttons are cramped (beta step 3, Dec 11).
+          'Turn your phone sideways to play with two thumbs, or set One-hand controls to Auto in Options.'
         : touch && this.game$?.landHero && !this.game$.landHero.amphibious
         ? 'Left thumb: arrows to walk and swim, up to jump. EAT bites animals on land. Bubbles under water give air.'
         : touch
@@ -632,7 +654,7 @@ export class HudScene extends Phaser.Scene {
     this.coachT = 0;
     const r = stepCoach(this.coach, {
       moved: this.coachMoved, plankton: g.stats.plankton, fish: g.stats.fish, bites: g.playerBites, level: p.level,
-      stomach: g.stomach.ratio, hunted: g.playerHunted, touch: this.sys.game.device.input.touch, pad: pads.inUse, oneHand: this.oneHand, land: !!g.landHero && !g.landHero.amphibious,
+      stomach: g.stomach.ratio, hunted: g.playerHunted, touch: this.sys.game.device.input.touch, pad: pads.inUse, oneHand: this.oneHand, land: !!g.landHero && !g.landHero.amphibious, inWater: g.landState === 'water',
     }, dt);
     if (r.finished) updateCoachProfile({ done: true });
     if (r.tipSeen) updateCoachProfile({ tipsSeen: [...coachProfile().tipsSeen, r.tipSeen] });
