@@ -136,8 +136,8 @@ until part 3). HudScene sets `controller.oneHand` every frame (a new run makes a
 **Beta UX bundle (Dec 11, v0.94)**: hooked by the Fisher Ape, the HUD status line says how to get free (`hookedHint` in
 src/systems/coach.ts: EAT bites the line or sprint free; one hand: slide far to sprint). The bite ring has 8 teeth pointing in
 (`GameScene.drawMouth`), so swallow (smooth) and bite are told apart without colour. Help line 14 px, HUD buttons 15 px.
-A brand-new player starts on Easy (`DEFAULT_PROFILE.settings.difficulty`); saved choices, and old profiles without one
-(sanitized to Normal), are kept.
+An Easy default for new players was tried and taken out (Dec 11): with it, region_twists read the hero's speed 1.15x higher
+in the Coral Sea than in the Swamp (the hatchling head start's size), cause not found yet. Look into it before trying again.
 **Beta step 3 (Dec 11, v0.93)**: first visit on a phone. BootScene no longer loads the recorded track; HudScene
 `loadMusicFile` downloads `MUSIC_FILE` (src/assets.ts) after the home screen shows and `Music.setFile` starts it if its mood
 (Sunny Reef) is already on (quiet until then). Coach (src/systems/coach.ts): land heroes (`CoachFacts.land`) skip
