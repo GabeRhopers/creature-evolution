@@ -24,7 +24,8 @@ await p.reload();
 ok(await waitFor(() => document.getElementById('home')?.classList.contains('open') && !!window.game?.scene.getScene('Hud')), 'the home screen shows');
 ok(await G(() => !window.game.scene.getScene('Hud').cache.audio.exists('music')), 'it did not wait for the music file');
 // (musicAsked lives in Node, not the page: check it outside the page function.)
-ok(await waitFor(() => window.game.scene.getScene('Hud').cache.audio.exists('music'), undefined, 30000), `the music file arrives in the background (asked ${musicAsked} time(s))`);
+// On CI's software renderer, decoding the MP3 while the game runs takes about 35 s (CI runs, Dec 11); a phone is far faster.
+ok(await waitFor(() => window.game.scene.getScene('Hud').cache.audio.exists('music'), undefined, 90000), `the music file arrives in the background (asked ${musicAsked} time(s))`);
 ok(await waitFor(() => !!window.game.scene.getScene('Hud').music), 'and the soundtrack gets it');
 
 await G(() => window.addEventListener('ce:perk', () => setTimeout(() => document.querySelector('[data-perk]')?.click(), 30)));
