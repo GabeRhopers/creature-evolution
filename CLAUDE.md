@@ -133,6 +133,11 @@ buttons sit above it), sliding past `SPRINT_PAST` x the radius sprints (the ring
 acts when last frame's `mouthState` was canSwallow or canBite); EAT and SPRINT are hidden (kept while the land D-pad shows,
 until part 3). HudScene sets `controller.oneHand` every frame (a new run makes a new controller). E2E: `one_hand.mjs` (a
 390x844 touch phone, CDP touches). Next: part 2 upright layout, part 3 land heroes and the left-hand option.
+**Beta UX bundle (Dec 11, v0.94)**: hooked by the Fisher Ape, the HUD status line says how to get free (`hookedHint` in
+src/systems/coach.ts: EAT bites the line or sprint free; one hand: slide far to sprint). The bite ring has 8 teeth pointing in
+(`GameScene.drawMouth`), so swallow (smooth) and bite are told apart without colour. Help line 14 px, HUD buttons 15 px.
+An Easy default for new players was tried and taken out (Dec 11): with it, region_twists read the hero's speed 1.15x higher
+in the Coral Sea than in the Swamp (the hatchling head start's size), cause not found yet. Look into it before trying again.
 **Beta step 3 (Dec 11, v0.93)**: first visit on a phone. BootScene no longer loads the recorded track; HudScene
 `loadMusicFile` downloads `MUSIC_FILE` (src/assets.ts) after the home screen shows and `Music.setFile` starts it if its mood
 (Sunny Reef) is already on (quiet until then). Coach (src/systems/coach.ts): land heroes (`CoachFacts.land`) skip

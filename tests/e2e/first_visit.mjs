@@ -60,6 +60,11 @@ await q.waitForFunction(() => { const g = window.game.scene.getScene('Game'); re
 await q.waitForTimeout(500);
 const hint = await H(() => { const h = window.game.scene.getScene('Hud').hint; const r = h.getBounds(); return { right: r.right, bottom: r.bottom, w: window.game.scale.width, h: window.game.scale.height, lines: h.getWrappedText().length, text: h.text }; });
 ok(hint.right <= hint.w && hint.bottom <= hint.h, `the help line fits on a 390 px phone ${JSON.stringify(hint)}`);
+// UX bundle (Dec 11): hooked by the Fisher Ape, the top line says how to get free (one hand: sprint by sliding far).
+// (Test browsers never get a surprise visit, so the hook flag stays as set while the boat is away.)
+await H(() => { window.game.scene.getScene('Game').fisher.hookedPlayer = true; });
+ok(await q.waitForFunction(() => /HOOKED! Slide far/.test(window.game.scene.getScene('Hud').status.text), null, { timeout: 5000 }).then(() => true, () => false), 'hooked: the top line says how to get free');
+await H(() => { window.game.scene.getScene('Game').fisher.hookedPlayer = false; });
 // One-hand controls Off while upright: suggest turning the phone
 await H(() => { localStorage.setItem('ce.onehand', 'off'); window.game.scene.getScene('Hud').relayout(); });
 ok(await H(() => /Turn your phone sideways/.test(window.game.scene.getScene('Hud').hint.text)), 'one-hand off and upright: the help line suggests turning the phone');

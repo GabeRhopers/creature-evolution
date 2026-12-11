@@ -13,7 +13,7 @@ const GameSceneBot = () => new URLSearchParams(window.location.search).has('bot'
 import { toggleTuningPanel } from '../ui/tuning';
 import { Joystick } from '../ui/Joystick';
 import { PAD, padHint, pads } from '../input/gamepad';
-import { newCoach, stepCoach, type CoachState } from '../systems/coach';
+import { hookedHint, newCoach, stepCoach, type CoachState } from '../systems/coach';
 import { coachProfile, updateCoachProfile } from '../ui/coachStore';
 import { oneHandOn, readOneHandSide } from '../ui/oneHand';
 
@@ -157,7 +157,8 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5, 0)
       .setAlpha(0)
       .setName('coach');
-    this.hint = this.add.text(16, 0, '', { fontFamily: BODY, fontSize: '12px', color: '#c0cbdc', stroke: '#181425', strokeThickness: 3 }).setAlpha(0.9);
+    // 14 px (was 12): readable on a phone (beta UX bundle, Dec 11).
+    this.hint = this.add.text(16, 0, '', { fontFamily: BODY, fontSize: '14px', color: '#c0cbdc', stroke: '#181425', strokeThickness: 3 }).setAlpha(0.9);
     // Perk icons (16x16 pixel art) in a row under the info line.
     for (const id of Object.keys(PERK_ICONS)) {
       if (!this.textures.exists('perk_' + id)) this.textures.addCanvas('perk_' + id, perkIconCanvas(id, 1)!)?.setSmoothPixelArt(true);
@@ -503,7 +504,7 @@ export class HudScene extends Phaser.Scene {
 
   private makeHoldButton(label: string, color: number, set: (down: boolean) => void): [Phaser.GameObjects.Arc, Phaser.GameObjects.Text] {
     const btn = this.add.circle(0, 0, 44, color, 0.18).setStrokeStyle(3, color, 0.65).setInteractive();
-    const text = this.add.text(0, 0, label, { fontFamily: FONT, fontSize: '13px', color: '#e6f6ff' }).setOrigin(0.5);
+    const text = this.add.text(0, 0, label, { fontFamily: FONT, fontSize: '15px', color: '#e6f6ff' }).setOrigin(0.5);
     let owner = -1;
     btn.on('pointerdown', (p: Phaser.Input.Pointer) => {
       owner = p.id;
@@ -523,7 +524,7 @@ export class HudScene extends Phaser.Scene {
 
   private makeTapButton(label: string, onTap: () => void): Phaser.GameObjects.Text {
     const btn = this.add
-      .text(0, 0, label, { fontFamily: FONT, fontSize: '13px', color: '#e6f6ff', backgroundColor: '#0a2236cc', padding: { x: 10, y: 6 } })
+      .text(0, 0, label, { fontFamily: FONT, fontSize: '15px', color: '#e6f6ff', backgroundColor: '#0a2236cc', padding: { x: 10, y: 6 } })
       .setOrigin(1, 0)
       .setInteractive({ useHandCursor: true });
     btn.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -738,6 +739,10 @@ export class HudScene extends Phaser.Scene {
     if (!g.dead && this.deathLayer.visible) this.hideDeath(); // run restarted elsewhere (R key, bot)
     if (g.dead) {
       this.status.setText('');
+    } else if (g.fisher?.hookedPlayer) {
+      // Hooked by the Fisher Ape: say how to get free (beta UX bundle, Dec 11).
+      const t = hookedHint({ touch: this.sys.game.device.input.touch, pad: pads.inUse, oneHand: this.oneHand });
+      this.status.setText(t).setColor('#ff9a8a').setAlpha(0.7 + 0.3 * Math.sin(this.time.now / 120));
     } else if (g.landHero && g.landState === 'water' && g.breath < g.landHero.breathSeconds - 0.5) {
       // A land hero holding its breath at sea.
       if (g.breath > 0) this.status.setText(`Holding breath: ${Math.ceil(g.breath)}s`).setColor(g.breath < 6 ? '#ff9f43' : '#9fe8ff').setAlpha(0.95);
