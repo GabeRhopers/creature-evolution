@@ -23,6 +23,8 @@ await G(() => localStorage.clear());
 await p.reload();
 ok(await waitFor(() => document.getElementById('home')?.classList.contains('open') && !!window.game?.scene.getScene('Hud')), 'the home screen shows');
 ok(await G(() => !window.game.scene.getScene('Hud').cache.audio.exists('music')), 'it did not wait for the music file');
+// UX bundle (Dec 11): a brand-new player starts on Easy.
+ok(await G(() => document.querySelector('[data-diff=easy]')?.getAttribute('aria-pressed') === 'true'), 'a brand-new player starts on Easy');
 // (musicAsked lives in Node, not the page: check it outside the page function.)
 // On CI's software renderer, decoding the MP3 while the game runs takes about 35 s (CI runs, Dec 11); a phone is far faster.
 ok(await waitFor(() => window.game.scene.getScene('Hud').cache.audio.exists('music'), undefined, 90000), `the music file arrives in the background (asked ${musicAsked} time(s))`);
@@ -60,6 +62,11 @@ await q.waitForFunction(() => { const g = window.game.scene.getScene('Game'); re
 await q.waitForTimeout(500);
 const hint = await H(() => { const h = window.game.scene.getScene('Hud').hint; const r = h.getBounds(); return { right: r.right, bottom: r.bottom, w: window.game.scale.width, h: window.game.scale.height, lines: h.getWrappedText().length, text: h.text }; });
 ok(hint.right <= hint.w && hint.bottom <= hint.h, `the help line fits on a 390 px phone ${JSON.stringify(hint)}`);
+// UX bundle (Dec 11): hooked by the Fisher Ape, the top line says how to get free (one hand: sprint by sliding far).
+// (Test browsers never get a surprise visit, so the hook flag stays as set while the boat is away.)
+await H(() => { window.game.scene.getScene('Game').fisher.hookedPlayer = true; });
+ok(await q.waitForFunction(() => /HOOKED! Slide far/.test(window.game.scene.getScene('Hud').status.text), null, { timeout: 5000 }).then(() => true, () => false), 'hooked: the top line says how to get free');
+await H(() => { window.game.scene.getScene('Game').fisher.hookedPlayer = false; });
 // One-hand controls Off while upright: suggest turning the phone
 await H(() => { localStorage.setItem('ce.onehand', 'off'); window.game.scene.getScene('Hud').relayout(); });
 ok(await H(() => /Turn your phone sideways/.test(window.game.scene.getScene('Hud').hint.text)), 'one-hand off and upright: the help line suggests turning the phone');

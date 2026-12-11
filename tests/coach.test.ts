@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COACH_DONE_TEXT, COACH_STEPS, newCoach, stepCoach, type CoachFacts } from '../src/systems/coach';
+import { COACH_DONE_TEXT, COACH_STEPS, hookedHint, newCoach, stepCoach, type CoachFacts } from '../src/systems/coach';
 
 const F = (o: Partial<CoachFacts> = {}): CoachFacts => ({ moved: 0, plankton: 0, fish: 0, bites: 0, level: 1, stomach: 0, hunted: false, touch: true, pad: false, ...o });
 
@@ -66,6 +66,14 @@ describe('first minutes coach', () => {
     expect(stepCoach(newCoach(true), F({ inWater: true }), 0.25).text).toBe(''); // sea creatures never see it
     expect(stepCoach(newCoach(true), F({ land: true, hunted: true }), 0.25).text).toMatch(/Run away/);
     expect(stepCoach(newCoach(true), F({ land: true, inWater: true, hunted: true }), 0.25).text).toMatch(/Swim away/);
+  });
+  it('hooked by the Fisher Ape: says how to get free, in the player\'s controls', () => {
+    expect(hookedHint({ touch: false, pad: false })).toMatch(/Space to bite the line.*Shift to sprint/);
+    expect(hookedHint({ touch: true, pad: false })).toMatch(/Tap EAT.*SPRINT/);
+    expect(hookedHint({ touch: false, pad: true })).toMatch(/Press A/);
+    // one hand has no EAT button: only sprinting frees you
+    expect(hookedHint({ touch: true, pad: false, oneHand: true })).toMatch(/Slide far.*sprint free/);
+    expect(hookedHint({ touch: true, pad: false, oneHand: true })).not.toMatch(/EAT/);
   });
   it('tips wait until the steps are done', () => {
     const s = newCoach(false, []);

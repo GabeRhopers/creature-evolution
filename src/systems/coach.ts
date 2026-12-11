@@ -48,6 +48,18 @@ export const COACH_STEPS: CoachStep[] = [
 /** Shown for a moment when the steps are done. */
 export const COACH_DONE_TEXT = 'Nice! Keep growing. At level 10 the Checkpoint Crab waits';
 
+/**
+ * The line shown while the Fisher Ape's hook pulls the hero up (beta UX bundle, Dec 11): until now only "HOOKED!"
+ * popped up, with no word on how to get free (EAT bites the line; sprinting for breakSprintSeconds also frees you;
+ * one-hand play has no EAT button, so it says to slide far).
+ */
+export function hookedHint(f: Pick<CoachFacts, 'touch' | 'pad' | 'oneHand'>): string {
+  if (f.oneHand) return 'HOOKED! Slide far past the ring to sprint free';
+  if (f.pad) return 'HOOKED! Press A to bite the line, or sprint free';
+  if (f.touch) return 'HOOKED! Tap EAT to bite the line, or SPRINT free';
+  return 'HOOKED! Press Space to bite the line, or Shift to sprint free';
+}
+
 export interface CoachTip {
   id: string;
   text: (f: CoachFacts) => string;

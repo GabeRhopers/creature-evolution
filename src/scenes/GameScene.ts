@@ -2479,6 +2479,22 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     g.strokeCircle(mouth.x, mouth.y, r);
     g.lineStyle(w, color, alpha);
     g.strokeCircle(mouth.x, mouth.y, r);
+    // Not by colour alone (beta UX bundle, Dec 11: green and orange look alike to red-green colourblind players): the
+    // bite ring has teeth pointing in; the swallow ring stays smooth.
+    if (this.mouthState === 'canBite') {
+      const n = 8;
+      const len = Math.max(4, r * 0.28);
+      const half = Math.PI / n / 2;
+      g.fillStyle(color, alpha);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        g.fillTriangle(
+          mouth.x + Math.cos(a - half) * r, mouth.y + Math.sin(a - half) * r,
+          mouth.x + Math.cos(a + half) * r, mouth.y + Math.sin(a + half) * r,
+          mouth.x + Math.cos(a) * (r - len), mouth.y + Math.sin(a) * (r - len),
+        );
+      }
+    }
   }
 
   /** Food eaten: it goes into the stomach, ~1/3 of its XP is granted now. */
