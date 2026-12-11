@@ -6,3 +6,5 @@
  * switching artifacts we saw with many separate PNGs.
  */
 export const ATLAS = 'kenney';
+/** The recorded track: "Aquaria" by cynicmusic (CC0), see CREDITS.md. MP3 plays everywhere incl. iOS Safari. */
+export const MUSIC_FILE = 'assets/audio/music-aquaria.mp3';

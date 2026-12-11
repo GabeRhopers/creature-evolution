@@ -67,6 +67,13 @@ export class Music {
 
   setFile(file: Phaser.Sound.BaseSound | undefined): void {
     this.file = file as typeof this.file;
+    // The file arrives after the first load (beta step 3): if its mood is already on, start it now (play() checks the
+    // rest: sound on, audio unlocked).
+    if (file && this.mood?.source === 'file') {
+      const m = this.mood;
+      this.mood = null;
+      this.play(m.id);
+    }
   }
 
   static moods(): MoodDef[] {
