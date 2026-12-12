@@ -38,10 +38,15 @@ await G(() => {
 });
 await G(() => window.addEventListener('ce:perk', () => setTimeout(() => document.querySelector('[data-perk]')?.click(), 30)));
 await p.click('#btnPlay');
-await p.waitForFunction(() => { const g = window.game.scene.getScene('Game'); return !!g.player && !g.menuMode; }, null, { timeout: 30000 });
+// Wait until the run has really started (a second of play), so the death lands in this run and not in a scene that is
+// about to restart.
+await p.waitForFunction(() => { const g = window.game.scene.getScene('Game'); return !!g.player && !g.menuMode && !g.dead && g.runTime > 1; }, null, { timeout: 30000 });
 await G(() => window.game.scene.getScene('Game').playerDied(null, 'starved'));
 const shown = await p.waitForFunction(() => { const h = window.game.scene.getScene('Hud'); return h.deathLayer.visible && h.deathFeedback.visible; }, null, { timeout: 8000 }).then(() => true, () => false);
-ok(shown, 'after a few runs the death screen asks: Tell us how it went');
+const why = shown ? '' : ' ' + JSON.stringify(await G(() => { const g = window.game.scene.getScene('Game'), h = window.game.scene.getScene('Hud');
+  return { layer: h.deathLayer.visible, ask: h.deathFeedback.visible, dead: g.dead, menu: g.menuMode, runs: JSON.parse(localStorage.getItem('ce.playlog') || '[]').length,
+    nudge: localStorage.getItem('ce.fbNudge'), hud: window.game.scene.isActive('Hud'), game: window.game.scene.isActive('Game'), url: location.search }; }));
+ok(shown, 'after a few runs the death screen asks: Tell us how it went' + why);
 ok(await G(() => localStorage.getItem('ce.fbNudge') === 'shown'), 'the ask is remembered, so it comes once');
 const before = await G(() => window.__shared.length);
 await G(() => window.game.scene.getScene('Hud').deathFeedback.emit('pointerdown'));
