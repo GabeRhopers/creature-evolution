@@ -67,7 +67,7 @@ jobs:
           - shard: creatures 3
             suites: fisher crowd bite_timeline stomach spawn_factors trench one_hand_land
           - shard: world 1
-            suites: playlog perf boss
+            suites: playlog perf boss feedback_saves
           - shard: world 2
             suites: coach first_visit offline region_twists nest beta_ui
           - shard: controls

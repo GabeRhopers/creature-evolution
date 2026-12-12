@@ -133,6 +133,13 @@ buttons sit above it), sliding past `SPRINT_PAST` x the radius sprints (the ring
 acts when last frame's `mouthState` was canSwallow or canBite); EAT and SPRINT are hidden (kept while the land D-pad shows,
 until part 3). HudScene sets `controller.oneHand` every frame (a new run makes a new controller). E2E: `one_hand.mjs` (a
 390x844 touch phone, CDP touches). Next: part 2 upright layout, part 3 land heroes and the left-hand option.
+**Feedback and keeping saves (Dec 12, v0.95)**: "Send feedback" (home screen `#btnFeedback`, Options > Beta reports
+`#oFeedback`) builds one text with `feedbackText` (src/ui/feedback.ts: the tester's words first, version, device, playtest
+summary, the newest 5 problems) and opens the share sheet (`navigator.share`), copying it where there is none; the game
+sends nothing itself. src/ui/keepSaves.ts: `askToKeepSaves` asks `navigator.storage.persist()` at start; on iPhone/iPad in
+the browser (not the Home Screen app) `#btnHomeTip` offers "Keep your saves: add to Home Screen" until "Got it"
+(`ce.homeTip`), because Safari clears a site's localStorage after 7 days without use and Home Screen apps are exempt
+(webkit.org/tracking-prevention). E2E: `feedback_saves.mjs`.
 **Beta UX bundle (Dec 11, v0.94)**: hooked by the Fisher Ape, the HUD status line says how to get free (`hookedHint` in
 src/systems/coach.ts: EAT bites the line or sprint free; one hand: slide far to sprint). The bite ring has 8 teeth pointing in
 (`GameScene.drawMouth`), so swallow (smooth) and bite are told apart without colour. Help line 14 px, HUD buttons 15 px.

@@ -26,6 +26,8 @@ import { deviceName } from './perfMeter';
 import { SHIPPED_SKINS, decodeFrame, getStageLook, heroLookSkin, heroSkins, listStudioProjects, loadStageLooks, loadStudioProject, setActiveSkin, setHeroLooks, skinStageId, validateProject, type StudioProject } from '../skins';
 import { earlyHelpMods, earlyHelpStrength, perkById, type PerkDef } from '../systems/perks';
 import { installSafetyNet, lastErrorLine, readErrorLog, requestAutoContinue, takeAutoContinue } from './safety';
+import { feedbackText, shareFeedback } from './feedback';
+import { askToKeepSaves, dismissHomeTip, homeTipDismissed, runningInstalled, wantsHomeScreenTip } from './keepSaves';
 
 /** Sprite Studio lives in the same artifact, so both pages share saves. */
 const STUDIO_URL = 'studio/index.html';
@@ -783,6 +785,7 @@ export function initMenu(game: Phaser.Game): void {
       <div class="toggle"><span>Performance meter<br><span style="color:var(--muted);font-size:13px">${perfLine()}</span></span><button class="btn" id="oPerf" aria-pressed="${perfMeterShown()}">${perfMeterShown() ? 'Hide' : 'Show'}</button></div>
       ` : ''}
       <h4 class="en-group">Beta reports</h4>
+      <div class="toggle"><span>Send feedback<br><span style="color:var(--muted);font-size:13px">Write what happened; your playtest log and problems go with it</span></span><button class="btn" id="oFeedback">Send</button></div>
       <div class="toggle"><span>Problem log<br><span style="color:var(--muted);font-size:13px">${readErrorLog().length ? `${readErrorLog().length} problem(s) noted on this device` : 'No problems noted'}</span></span><button class="btn" id="oErrors">Show</button></div>
       <div class="toggle"><span>Playtest log<br><span style="color:var(--muted);font-size:13px">${playLine()}</span></span><button class="btn" id="oPlaylog">Show</button></div>
       <h4 class="en-group">Your data</h4>
@@ -813,6 +816,7 @@ export function initMenu(game: Phaser.Game): void {
           hud()?.relayout();
         };
         $('oErrors').onclick = openErrors;
+        $('oFeedback').onclick = sendFeedback;
         // Admin options: only on a device where they were turned on (see adminUnlocked).
         if (document.getElementById('oTest')) {
           $('oEnemies').onclick = openEnemies;
@@ -994,6 +998,36 @@ export function initMenu(game: Phaser.Game): void {
       },
     );
   });
+
+  // ---------------------------------------------------------------- feedback and keeping saves (beta, Dec 12)
+  /** Share sheet (or copy) with the tester's notes, the playtest summary and the newest problems (src/ui/feedback.ts). */
+  async function sendFeedback(): Promise<void> {
+    const text = feedbackText({ version: APP_VERSION, device: deviceName(navigator.userAgent), play: playReport(readPlayLog(), deviceName(navigator.userAgent)), errors: readErrorLog() });
+    const r = await shareFeedback(text);
+    if (r === 'copied') badge('Feedback copied: paste it into a message');
+    else if (r === 'failed') badge('Could not share or copy: use Options > Playtest log > Save file', true);
+  }
+  $('btnFeedback').addEventListener('click', () => void sendFeedback());
+
+  // Ask the browser to keep the saves; on iPhone/iPad in Safari, offer the Home Screen (src/ui/keepSaves.ts).
+  void askToKeepSaves();
+  $('btnHomeTip').hidden = !wantsHomeScreenTip({ ua: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints || 0, standalone: runningInstalled(), dismissed: homeTipDismissed() });
+  $('btnHomeTip').addEventListener('click', () =>
+    openPanel(
+      `<h3>Keep your saves</h3>
+      <p>On iPhone and iPad, Safari can delete a website's saved games after 7 days without playing. The game on your Home Screen keeps them.</p>
+      <ol style="padding-left:20px;line-height:1.5"><li>Tap the <b>Share</b> button in Safari.</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Play from the new icon. It works offline too.</li></ol>
+      <p style="color:var(--muted);font-size:13px">Your current saves stay in Safari. To bring them over, use Options &gt; Backup &gt; Save file here, then Load file in the Home Screen game.</p>
+      <div class="row"><button class="btn" id="htDone">Got it</button></div>`,
+      () => {
+        $('htDone').onclick = () => {
+          dismissHomeTip();
+          $('btnHomeTip').hidden = true;
+          closePanel();
+        };
+      },
+    ),
+  );
 
   // ---------------------------------------------------------------- offline and updates (src/offline.ts)
   window.addEventListener('ce:offline-ready', () => badge('Ready to play offline'));
