@@ -1008,6 +1008,8 @@ export function initMenu(game: Phaser.Game): void {
     else if (r === 'failed') badge('Could not share or copy: use Options > Playtest log > Save file', true);
   }
   $('btnFeedback').addEventListener('click', () => void sendFeedback());
+  // The death screen's one-time "Tell us how it went" (HudScene) asks for the same.
+  window.addEventListener('ce:feedback', () => void sendFeedback());
 
   // Ask the browser to keep the saves; on iPhone/iPad in Safari, offer the Home Screen (src/ui/keepSaves.ts).
   void askToKeepSaves();

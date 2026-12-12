@@ -28,6 +28,29 @@ await p.click('#cardOptions');
 ok(await G(() => !!document.getElementById('oFeedback')), 'Options > Beta reports has Send feedback');
 await p.click('#oFeedback');
 ok(await p.waitForFunction(() => window.__shared.length > 1, null, { timeout: 5000 }).then(() => true, () => false), 'and it shares from there');
+await G(() => document.getElementById('pClose')?.click());
+
+// Dec 12: after a few runs, the death screen asks once for feedback.
+await G(() => {
+  const run = { at: '2026-12-12T10:00:00Z', app: '0.96.0', player: 'Player 1', hero: 'crocodile', seconds: 120, level: 4, startLevel: 1, end: 'died' };
+  localStorage.setItem('ce.playlog', JSON.stringify([run, run, run]));
+  localStorage.removeItem('ce.fbNudge');
+});
+await G(() => window.addEventListener('ce:perk', () => setTimeout(() => document.querySelector('[data-perk]')?.click(), 30)));
+await p.click('#btnPlay');
+await p.waitForFunction(() => { const g = window.game.scene.getScene('Game'); return !!g.player && !g.menuMode; }, null, { timeout: 30000 });
+await G(() => window.game.scene.getScene('Game').playerDied(null, 'starved'));
+const shown = await p.waitForFunction(() => { const h = window.game.scene.getScene('Hud'); return h.deathLayer.visible && h.deathFeedback.visible; }, null, { timeout: 8000 }).then(() => true, () => false);
+ok(shown, 'after a few runs the death screen asks: Tell us how it went');
+ok(await G(() => localStorage.getItem('ce.fbNudge') === 'shown'), 'the ask is remembered, so it comes once');
+const before = await G(() => window.__shared.length);
+await G(() => window.game.scene.getScene('Hud').deathFeedback.emit('pointerdown'));
+ok(await p.waitForFunction((b) => window.__shared.length > b, before, { timeout: 5000 }).then(() => true, () => false), 'tapping it opens the share sheet with the report');
+await G(() => window.game.scene.getScene('Hud').deathAgain.emit('pointerdown'));
+await p.waitForFunction(() => !window.game.scene.getScene('Game').dead, null, { timeout: 15000 }).catch(() => {});
+await G(() => window.game.scene.getScene('Game').playerDied(null, 'starved'));
+await p.waitForFunction(() => window.game.scene.getScene('Hud').deathLayer.visible, null, { timeout: 8000 }).catch(() => {});
+ok(await G(() => !window.game.scene.getScene('Hud').deathFeedback.visible), 'the next death screen does not ask again');
 await ctx.close();
 
 // ---- iPhone in Safari: the Home Screen tip, until dismissed

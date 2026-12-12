@@ -70,3 +70,18 @@ export function openedFromSave(saved: string[] | undefined, all: GateDef[]): str
   const ids = new Set(all.map((g) => g.id));
   return saved.filter((id) => ids.has(id));
 }
+
+/**
+ * What to do at a gate you may break (beta, Dec 12): before, the how (bite it, or ram it) was only said when you came too
+ * early; once the crab was beaten you saw only a count like "1 / 5".
+ */
+export function gateHowTo(g: Pick<GateDef, 'name' | 'action' | 'hits'>, hits: number): string {
+  const left = Math.max(1, g.hits - hits);
+  const times = left === 1 ? 'once more' : `${left} times`;
+  return g.action === 'bite' ? `Bite the ${g.name} ${times} to break through` : `Ram the ${g.name} ${times}: sprint into it`;
+}
+
+/** The count shown after each hit, with the action: "Bite 2 / 5". */
+export function gateCount(g: Pick<GateDef, 'action' | 'hits'>, hits: number): string {
+  return `${g.action === 'bite' ? 'Bite' : 'Ram'} ${hits} / ${g.hits}`;
+}

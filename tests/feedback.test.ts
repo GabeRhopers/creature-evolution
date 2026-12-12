@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MAX_PROBLEMS, feedbackText, shareFeedback } from '../src/ui/feedback';
+import { MAX_PROBLEMS, NUDGE_AFTER_RUNS, feedbackText, shareFeedback, wantsFeedbackNudge } from '../src/ui/feedback';
 import { isAppleTouch, wantsHomeScreenTip } from '../src/ui/keepSaves';
 
 const err = (i: number) => ({ t: Date.UTC(2026, 11, 12, 10, i), app: '0.95.0', msg: `boom ${i}`, where: 'game frame' });
@@ -52,5 +52,14 @@ describe('keeping saves on iPhone and iPad', () => {
     expect(wantsHomeScreenTip({ ua: IPHONE, maxTouchPoints: 5, standalone: true, dismissed: false })).toBe(false);
     expect(wantsHomeScreenTip({ ua: IPHONE, maxTouchPoints: 5, standalone: false, dismissed: true })).toBe(false);
     expect(wantsHomeScreenTip({ ua: ANDROID, maxTouchPoints: 5, standalone: false, dismissed: false })).toBe(false);
+  });
+});
+
+describe('the one-time feedback ask on the death screen', () => {
+  it('comes after a few runs, once', () => {
+    expect(NUDGE_AFTER_RUNS).toBe(3);
+    expect(wantsFeedbackNudge(2, false)).toBe(false);
+    expect(wantsFeedbackNudge(3, false)).toBe(true);
+    expect(wantsFeedbackNudge(10, true)).toBe(false);
   });
 });
