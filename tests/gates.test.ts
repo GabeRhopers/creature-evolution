@@ -1,7 +1,7 @@
 import { TileIslands, type IslandDef, type IslandShape } from '../src/systems/tileIslands';
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../src/data';
-import { canBreak, crackStage, loopDx, openedFromSave, pushOut, type GatesConfig } from '../src/systems/gates';
+import { canBreak, crackStage, gateCount, gateHowTo, loopDx, openedFromSave, pushOut, type GatesConfig } from '../src/systems/gates';
 
 const cfg = (BALANCE as unknown as { gates: GatesConfig }).gates;
 const W = BALANCE.world.width;
@@ -56,5 +56,18 @@ describe('gates between regions (Nov 23)', () => {
     expect(openedFromSave(undefined, cfg.list)).toEqual(cfg.list.map((g) => g.id));
     expect(openedFromSave([], cfg.list)).toEqual([]);
     expect(openedFromSave(['root_tangle', 'nope'], cfg.list)).toEqual(['root_tangle']);
+  });
+});
+
+// Beta, Dec 12: once the crab is beaten, the gate says how to break it, and each hit names the action.
+describe('gate how-to lines', () => {
+  it('says what to do and how many times', () => {
+    expect(gateHowTo({ name: 'Root Tangle', action: 'bite', hits: 5 }, 0)).toBe('Bite the Root Tangle 5 times to break through');
+    expect(gateHowTo({ name: 'Root Tangle', action: 'bite', hits: 5 }, 4)).toBe('Bite the Root Tangle once more to break through');
+    expect(gateHowTo({ name: 'Rock Fall', action: 'ram', hits: 4 }, 1)).toBe('Ram the Rock Fall 3 times: sprint into it');
+  });
+  it('the count names the action', () => {
+    expect(gateCount({ action: 'bite', hits: 5 }, 2)).toBe('Bite 2 / 5');
+    expect(gateCount({ action: 'ram', hits: 4 }, 3)).toBe('Ram 3 / 4');
   });
 });

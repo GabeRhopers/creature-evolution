@@ -4,7 +4,7 @@
 import Phaser from 'phaser';
 import { BALANCE } from '../data';
 import type { Fish } from '../entities/Fish';
-import { canBreak, crackStage, loopDx, pushOut, type GateDef, type GatesConfig, type GateStyle } from '../systems/gates';
+import { canBreak, crackStage, gateCount, gateHowTo, loopDx, pushOut, type GateDef, type GatesConfig, type GateStyle } from '../systems/gates';
 import { C, add, bayer, canvas, px, rng } from '../systems/worldTextures';
 
 /** What the gates need from the game scene (kept small on purpose). */
@@ -127,8 +127,17 @@ export class GateSystem {
           }
           g.cooldown = this.cfg.hitCooldown;
         } else if (!may) this.notYet(g, p);
+        else this.howTo(g, p);
       } else if (!may) this.notYet(g, p);
+      else this.howTo(g, p);
     }
+  }
+
+  /** At a gate you may break, pushing against it without breaking it: say how (beta, Dec 12). */
+  private howTo(g: GateState, p: Fish): void {
+    if (this.msgTimer > 0) return;
+    this.msgTimer = this.cfg.messageSeconds;
+    this.host.popup(gateHowTo(g.def, g.hits), p.x, p.y - p.size * 2, true, '#fee761');
   }
 
   private notYet(g: GateState, p: Fish): void {
@@ -140,6 +149,7 @@ export class GateSystem {
 
   private hit(g: GateState, x: number, y: number): void {
     g.hits++;
+    this.msgTimer = this.cfg.messageSeconds; // the count says enough: no how-to line right after a hit
     g.cooldown = this.cfg.hitCooldown;
     this.host.burst(x, y, 40);
     if (g.def.action === 'bite') this.host.sfx.bite();
@@ -151,7 +161,7 @@ export class GateSystem {
     }
     const stage = crackStage(g.hits, g.def.hits);
     for (const c of g.cracks) c.setTexture(`w_gate_${g.def.id}_crack${stage}`).setVisible(true);
-    this.host.popup(`${g.hits} / ${g.def.hits}`, x, y - 40, false, '#ffffff');
+    this.host.popup(gateCount(g.def, g.hits), x, y - 40, false, '#ffffff');
   }
 
   private breakGate(g: GateState): void {

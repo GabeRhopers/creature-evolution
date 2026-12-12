@@ -45,9 +45,15 @@ await p.screenshot({path:'/home/claude/stages/gate_roots.png'});
 
 // 2. After the level 10 crab: bite through it (EAT at the wall).
 await G(()=>{const g=window.game.scene.getScene('Game'); g.player.setLevel(11); g.crabLevel=10;});
+// Beta, Dec 12: pushing against it without biting says how to break it.
+await placeAt(23860);
+await G(()=>{window.__pop=[];});
+await holdUntil(['ArrowRight'], ()=>window.__pop.some(t=>t.startsWith('Bite the Root Tangle')), 15000);
+ok(await G(()=>window.__pop.some(t=>/^Bite the Root Tangle 5 times to break through$/.test(t))), 'once you may, pushing against it says to bite it 5 times');
 await placeAt(23860);
 const bitten = await holdUntil(['ArrowRight', 'Space'], ()=>window.game.scene.getScene('Game').gates.isOpen('root_tangle'), 60000);
 ok(bitten, 'after the crab, five bites break the Root Tangle');
+ok(await G(()=>window.__pop.some(t=>/^Bite \d \/ 5$/.test(t))), 'each bite shows the count with the action ("Bite 2 / 5")');
 ok(await waitFor(()=>window.__ban.some(t=>t.includes('ROOT TANGLE BREAKS')), 5000), 'with a banner');
 ok((await gate('root_tangle')).images === 0, 'and the wall is gone');
 ok(await G(()=>JSON.parse(localStorage.getItem('ce.save.run.p1.crocodile.1')).data.gatesOpen?.includes('root_tangle')), 'the broken gate is saved right away');
