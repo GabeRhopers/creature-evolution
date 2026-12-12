@@ -153,7 +153,7 @@ export interface SaveLimits {
 }
 
 export const DEFAULT_PROFILE: Profile = {
-  settings: { music: true, sfx: true, difficulty: 'normal', skin: null, hero: null, padMap: null },
+  settings: { music: true, sfx: true, difficulty: 'easy', skin: null, hero: null, padMap: null },
   best: { level: 0, kills: 0, fish: 0 },
   lifetime: { runs: 0, deaths: { swallowed: 0, bitten: 0, starved: 0, dried: 0, drowned: 0 } },
   slots: {},

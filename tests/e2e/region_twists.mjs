@@ -28,7 +28,9 @@ const goTo = async (x, region) => {
     pl.arcadeBody.reset(x, y); pl.invulnTimer=1e9; g.cameras.main.centerOn(x, y);}, x);
   return waitFor((r)=>{const g=window.game.scene.getScene('Game'); return g.region?.id===r && g.twistKey.startsWith(r+':');}, 8000, region);
 };
-const read = () => G(()=>{const g=window.game.scene.getScene('Game'); return {speed:g.player.mods.speed, hunger:g.stomach.hungerMul, food:g.food.density, vision:g.visionAt(g.player.x)};});
+const read = async () => { const r = await G(()=>{const g=window.game.scene.getScene('Game'); return {speed:g.player.mods.speed, hunger:g.stomach.hungerMul, food:g.food.density, vision:g.visionAt(g.player.x),
+  diag:{level:g.player.level, modsLevel:g.modsLevel, dead:g.dead, menu:g.menuMode, test:g.testMode, active:window.game.scene.isActive('Game'), diff:g.difficultyName, perks:g.perks.length, twist:g.twistKey, region:g.region?.id, frenzy:g.frenzyTimer, vent:g.inVent, runTime:Math.round(g.runTime), x:Math.round(g.player.x)}};});
+  console.log('DIAG', JSON.stringify(r)); return r; };
 
 ok(await goTo(12000, 'coral'), 'in the Coral Sea');
 const coral = await read();
