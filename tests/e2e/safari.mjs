@@ -8,7 +8,11 @@ const errs = [];
 const ctx = await b.newContext({ ...devices['iPhone 13'] });
 const p = await ctx.newPage();
 p.setDefaultNavigationTimeout(90000); p.setDefaultTimeout(60000);
-p.on('pageerror', (e) => errs.push(e.message));
+// WebKit reports a fetch cut off by a page reload as "... due to access control checks"; those come from the test's own
+// reloads (the home screen was still loading creature looks), not from the game.
+let reloading = false;
+const reload = async () => { reloading = true; await p.reload(); await p.waitForTimeout(500); reloading = false; };
+p.on('pageerror', (e) => { if (!(reloading && /due to access control checks/.test(e.message))) errs.push(e.message); });
 const G = (f, a) => p.evaluate(f, a);
 const waitFor = async (f, a, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await G(f, a).catch(() => false)) return true; await p.waitForTimeout(200); } return false; };
 const shot = (name) => p.screenshot({ path: `/home/claude/stages/${name}.png` }).catch(() => {});
@@ -16,7 +20,7 @@ const shot = (name) => p.screenshot({ path: `/home/claude/stages/${name}.png` })
 // 1. First visit: the home screen, with the iPhone "keep your saves" tip.
 await p.goto('http://localhost:4173/');
 await G(() => localStorage.clear());
-await p.reload();
+await reload();
 ok(await waitFor(() => document.getElementById('home')?.classList.contains('open') && !!window.game?.scene.getScene('Game'), null, 90000), 'Safari: the home screen shows');
 const renderer = await G(() => (window.game.renderer.type === 2 ? 'WebGL' : 'Canvas'));
 console.log('renderer: ' + renderer);
@@ -38,7 +42,7 @@ await shot('safari_run');
 // 3. The run is saved and continues after a reload (localStorage in Safari).
 ok(await G(() => window.game.scene.getScene('Game').checkpoint(true)), 'the run saves');
 ok(await G(() => Object.keys(localStorage).some((k) => k.startsWith('ce.save.run.'))), 'the save is in storage');
-await p.reload();
+await reload();
 ok(await waitFor(() => !document.getElementById('btnContinue').hidden, null, 90000), 'after a reload, Continue is offered');
 await p.tap('#btnContinue');
 ok(await waitFor(() => { const g = window.game.scene.getScene('Game'); return !!g.player && !g.menuMode; }, null, 60000), 'Continue goes back into the run');
