@@ -108,6 +108,41 @@ jobs:
           done
           exit $fail
 
+  # Safari's engine (WebKit) on an iPhone-sized touch screen (beta, Dec 13): family testers on iPhones play in Safari, and
+  # every other suite runs in Chrome. Kept out of the "browser" summary for now, so a WebKit-only problem shows here
+  # without blocking a merge.
+  safari:
+    name: safari (iPhone)
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps webkit
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: Safari tests
+        run: |
+          set -o pipefail
+          sudo mkdir -p /home/claude/stages && sudo chmod 777 /home/claude/stages
+          npx vite preview --port 4173 --strictPort &
+          for i in $(seq 1 60); do curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
+          run_suite() { node tests/e2e/safari.mjs 2>&1 | tee /tmp/safari.log; local rc=$?; grep -q '^FAIL' /tmp/safari.log && rc=1; return $rc; }
+          if ! run_suite; then echo "--- safari failed, running it once more"; run_suite; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: safari-screenshots
+          path: /home/claude/stages/safari_*.png
+          retention-days: 7
+
   browser:
     name: browser
     needs: browser-shard

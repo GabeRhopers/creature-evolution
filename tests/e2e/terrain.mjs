@@ -33,8 +33,11 @@ ok(inside.food === 0, 'no food spawned inside rock or sand: ' + inside.food);
 
 // Drop the player inside an island's sandbank: it is pushed down into the water. (Not the Home Island: the Nest sits on it.)
 await G(() => { const g = window.game.scene.getScene('Game'); const isl = g.terrain.islands.list[1]; const mid = isl.left + isl.width / 2; g.player.setPosition(mid, g.terrain.ceilAt(mid) - 15); });
-await waitFor(() => { const g = window.game.scene.getScene('Game'); return !g.terrain.isSolid(g.player.x, g.player.y, 0); }, undefined, 5000);
-ok(await G(() => { const g = window.game.scene.getScene('Game'); return g.player.y > g.terrain.ceilAt(g.player.x); }), 'pushed out of the island blocks');
+const freed = await waitFor(() => { const g = window.game.scene.getScene('Game'); return !g.terrain.isSolid(g.player.x, g.player.y, 0); }, undefined, 5000);
+const out = await G(() => { const g = window.game.scene.getScene('Game'), pl = g.player, isl = g.terrain.islands.list[1];
+  return { below: pl.y > g.terrain.ceilAt(pl.x), x: Math.round(pl.x), y: Math.round(pl.y), ceil: Math.round(g.terrain.ceilAt(pl.x)), surface: Math.round(g.terrain.surfaceY),
+    island: [Math.round(isl.left), Math.round(isl.left + isl.width)], solid: g.terrain.isSolid(pl.x, pl.y, 0), land: g.landState, dead: g.dead, hero: pl.species.id, level: pl.level, diff: g.difficultyName }; });
+ok(out.below, 'pushed out of the island blocks' + (out.below ? '' : ' ' + JSON.stringify({ freed, ...out })));
 
 // Under the island, in the mangrove roots: hidden.
 const hidden = await G(() => { const g = window.game.scene.getScene('Game'); const [x, y, w, h] = g.terrain.rootZones()[0]; g.player.setPosition(x + w / 2, y + h * 0.7); g.player.body.velocity.set(0, 0); return new Promise((r) => setTimeout(() => r(g.playerHidden), 400)); });

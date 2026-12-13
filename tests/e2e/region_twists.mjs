@@ -26,7 +26,10 @@ await G(()=>{const pl=window.game.scene.getScene('Game').player; pl.addXp=()=>0;
 const goTo = async (x, region) => {
   await G((x)=>{const g=window.game.scene.getScene('Game'), pl=g.player; const y=g.terrain.surfaceY+260;
     pl.arcadeBody.reset(x, y); pl.invulnTimer=1e9; g.cameras.main.centerOn(x, y);}, x);
-  return waitFor((r)=>{const g=window.game.scene.getScene('Game'); return g.region?.id===r && g.twistKey.startsWith(r+':');}, 8000, region);
+  // Also wait until the hero's modifiers are worked out for its current level (Dec 13): right after setLevel(15) the Coral Sea
+  // twist key is already set, so without this a read could still carry the level 1 head start (speed 1.15x), which made
+  // this suite fail on Dec 11 and was blamed on the Easy default.
+  return waitFor((r)=>{const g=window.game.scene.getScene('Game'); return g.region?.id===r && g.twistKey.startsWith(r+':') && g.modsLevel===g.player.level;}, 8000, region);
 };
 const read = () => G(()=>{const g=window.game.scene.getScene('Game'); return {speed:g.player.mods.speed, hunger:g.stomach.hungerMul, food:g.food.density, vision:g.visionAt(g.player.x)};});
 

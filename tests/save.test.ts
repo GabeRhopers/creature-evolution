@@ -69,6 +69,13 @@ describe('profile', () => {
     expect(store.raw('ce.save.profile')).toBeTruthy();
   });
 
+  it('a brand-new player starts on Easy; a saved choice (or an old profile without one) is kept', () => {
+    expect(DEFAULT_PROFILE.settings.difficulty).toBe('easy');
+    expect(sanitizeProfile(structuredClone(DEFAULT_PROFILE)).settings.difficulty).toBe('easy');
+    expect(sanitizeProfile({ settings: { difficulty: 'normal' } }).settings.difficulty).toBe('normal');
+    expect(sanitizeProfile({ settings: {} }).settings.difficulty).toBe('normal');
+  });
+
   it('cleans junk values', () => {
     const p = sanitizeProfile({ settings: { music: 'yes', difficulty: 'insane' }, best: { level: -4, kills: NaN } });
     expect(p.settings).toEqual({ music: true, sfx: true, difficulty: 'normal', skin: null, hero: null, padMap: null });
