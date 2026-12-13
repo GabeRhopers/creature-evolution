@@ -133,6 +133,12 @@ buttons sit above it), sliding past `SPRINT_PAST` x the radius sprints (the ring
 acts when last frame's `mouthState` was canSwallow or canBite); EAT and SPRINT are hidden (kept while the land D-pad shows,
 until part 3). HudScene sets `controller.oneHand` every frame (a new run makes a new controller). E2E: `one_hand.mjs` (a
 390x844 touch phone, CDP touches). Next: part 2 upright layout, part 3 land heroes and the left-hand option.
+**Last fixes before sharing (Dec 12, v0.96)**: link preview (`index.html` description and Open Graph tags; `public/og.png`
+1200x630 from `tools/og/make_og.py`, which uses the game's own screenshot and icon). `docs/TESTER_NOTE.md`: the message to send
+testers (English and Brazilian Portuguese). Gates: at a gate you may break, pushing against it says how (`gateHowTo`: "Bite
+the Root Tangle 5 times to break through", "Ram the Rock Fall 4 times: sprint into it"), and each hit shows `gateCount`
+("Bite 2 / 5"). Death screen: once per device after `NUDGE_AFTER_RUNS` (3) logged runs, a "TELL US HOW IT WENT" button
+(`HudScene.deathFeedback`, `ce.fbNudge`) dispatches `ce:feedback`, which the menu answers with Send feedback.
 **Feedback and keeping saves (Dec 12, v0.95)**: "Send feedback" (home screen `#btnFeedback`, Options > Beta reports
 `#oFeedback`) builds one text with `feedbackText` (src/ui/feedback.ts: the tester's words first, version, device, playtest
 summary, the newest 5 problems) and opens the share sheet (`navigator.share`), copying it where there is none; the game

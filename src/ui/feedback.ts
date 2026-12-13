@@ -47,3 +47,28 @@ export async function shareFeedback(text: string, nav: Navigator = navigator): P
     return 'failed';
   }
 }
+
+// The death-screen nudge (beta, Dec 12): once, after a few runs, the death screen offers SEND FEEDBACK too, since testers
+// rarely open Options. Shown once per device (ce.fbNudge).
+const NUDGE_KEY = 'ce.fbNudge';
+export const NUDGE_AFTER_RUNS = 3;
+
+export function wantsFeedbackNudge(runs: number, alreadyShown: boolean): boolean {
+  return !alreadyShown && runs >= NUDGE_AFTER_RUNS;
+}
+
+export function feedbackNudgeShown(): boolean {
+  try {
+    return localStorage.getItem(NUDGE_KEY) === 'shown';
+  } catch {
+    return true; // no storage: never nag
+  }
+}
+
+export function markFeedbackNudge(): void {
+  try {
+    localStorage.setItem(NUDGE_KEY, 'shown');
+  } catch {
+    /* private mode */
+  }
+}

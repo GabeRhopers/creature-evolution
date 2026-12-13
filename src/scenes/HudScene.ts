@@ -3,6 +3,8 @@ import { safeBottom } from '../ui/safeArea';
 import Phaser from 'phaser';
 import { Music } from '../audio/Music';
 import { MUSIC_FILE } from '../assets';
+import { feedbackNudgeShown, markFeedbackNudge, wantsFeedbackNudge } from '../ui/feedback';
+import { readPlayLog } from '../ui/playLog';
 import { saves } from '../save';
 import { PERK_ICONS, perkIconCanvas } from '../ui/perkIcons';
 import { BALANCE, legendLevel, tideOf } from '../data';
@@ -108,6 +110,7 @@ export class HudScene extends Phaser.Scene {
   private menuBtn!: Phaser.GameObjects.Text;
   private deathAgain!: Phaser.GameObjects.Text;
   private deathHome!: Phaser.GameObjects.Text;
+  private deathFeedback!: Phaser.GameObjects.Text;
   private deathLayer!: Phaser.GameObjects.Container;
   private deathTitle!: Phaser.GameObjects.Text;
   private deathStats!: Phaser.GameObjects.Text;
@@ -217,8 +220,20 @@ export class HudScene extends Phaser.Scene {
       this.hideDeath();
       this.game$.goHome();
     });
+    // Once, after a few runs: ask for feedback right here (the home screen and Options have it too). The menu does the
+    // sharing (ce:feedback), inside this tap so the share sheet may open.
+    this.deathFeedback = this.add
+      .text(0, 0, 'TELL US HOW IT WENT', { fontFamily: FONT, fontSize: '17px', fontStyle: 'bold', color: '#0b1a2e', backgroundColor: '#ffa53a', padding: { x: 16, y: 10 } })
+      .setOrigin(0.5)
+      .setInteractive({ useHandCursor: true })
+      .setVisible(false);
+    this.deathFeedback.on('pointerdown', () => {
+      if (!this.deathLayer.visible || !this.deathFeedback.visible) return;
+      window.dispatchEvent(new CustomEvent('ce:feedback'));
+      this.deathFeedback.setVisible(false);
+    });
     this.deathLayer = this.add
-      .container(0, 0, [this.deathShade, this.deathTitle, this.deathStats, this.deathAgain, this.deathHome])
+      .container(0, 0, [this.deathShade, this.deathTitle, this.deathStats, this.deathAgain, this.deathHome, this.deathFeedback])
       .setVisible(false)
       .setDepth(100);
     this.input.keyboard?.on('keydown-R', () => this.deathLayer.visible && this.respawn());
@@ -339,6 +354,10 @@ export class HudScene extends Phaser.Scene {
     // With a controller, show which button does what.
     this.deathHome.setText(pads.connected ? 'HOME (B)' : 'HOME');
     if (pads.connected) this.deathAgain.setText(this.deathAgain.text + ' (A)');
+    // The one-time feedback ask (src/ui/feedback.ts), not in bot or test runs.
+    const nudge = !GameSceneBot() && wantsFeedbackNudge(readPlayLog().length, feedbackNudgeShown());
+    this.deathFeedback.setVisible(nudge);
+    if (nudge) markFeedbackNudge();
     this.time.delayedCall(900, () => {
       const { width, height } = this.scale;
       // The shade blocks touches to the joystick / buttons underneath.
@@ -583,6 +602,7 @@ export class HudScene extends Phaser.Scene {
     this.deathStats.setPosition(width / 2, height * 0.4 + 80);
     this.deathAgain.setPosition(width / 2 - 100, height * 0.4 + 170);
     this.deathHome.setPosition(width / 2 + 100, height * 0.4 + 170);
+    this.deathFeedback.setPosition(width / 2, height * 0.4 + 240);
     this.banner.setPosition(width / 2, height * 0.28).setWordWrapWidth(width - 60).setAlign('center');
     this.bannerHint.setPosition(width / 2, height * 0.28 + 34).setWordWrapWidth(Math.min(560, width - 40));
     // The help line wraps on a narrow (upright) phone and grows upward from the bottom, so it is never cut off (beta
