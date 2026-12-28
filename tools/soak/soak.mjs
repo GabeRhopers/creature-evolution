@@ -6,7 +6,7 @@ import { chromium } from 'playwright-core';
 import fs from 'fs';
 const SECS = +(process.argv[2] ?? 45);
 const OUT = process.argv[3] ?? '/tmp/soak.json';
-const HEROES = process.argv[4] ? process.argv[4].split(',') : ['crocodile', 'mosa', 'white_shark', 'fang', 'elder_croc', 'spino', 'raptor'];
+const HEROES = process.argv[4] ? process.argv[4].split(',') : ['crocodile', 'mosa', 'white_shark', 'fang', 'elder_croc', 'spino', 'raptor', 'hammerhead'];
 const REGIONS_ALL = [['coral', 5], ['swamp', 15], ['sargasso', 25], ['volcano', 35], ['trench', 45], ['kelp', 55], ['ice', 65]];
 // SOAK_LEVEL=1 SOAK_REGIONS=volcano,trench: start every stint at that level in those regions (to make the bot die and restart).
 const REGIONS = REGIONS_ALL.filter(([r]) => !process.env.SOAK_REGIONS || process.env.SOAK_REGIONS.split(',').includes(r)).map(([r, l]) => [r, process.env.SOAK_LEVEL ? +process.env.SOAK_LEVEL : l]);

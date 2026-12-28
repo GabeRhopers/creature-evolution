@@ -20,6 +20,7 @@ OUTLINE = '#181425'
 # Shell colors: white, or beige for heroes with a white belly (so the egg stands out from the body).
 SHELLS = {'white': ('#ffffff', '#c0cbdc'), 'beige': ('#ead4aa', '#c28569')}
 # Spino is not here: since Nov 26 its hatchling is Mike's own drawing (tools/spino/spino_hatchling_sheet.jpg).
+# Nor is the Great Hammerhead: its egg frames are Rhopers' own strips (tools/hammerhead/).
 HEROES = {   # hero prefix: (title, shell, share of the body length hidden in the egg)
     'croc': ('Crocodile 1: Hatchling', 'white', 0.42),
     'mosa': ('Mosa 1: Hatchling', 'white', 0.42),

@@ -75,6 +75,10 @@ export interface PoseMap {
   dead?: [string, number];
   /** Walking on land (an optional `walk` pose; heroes that can go ashore). */
   walk: Array<[string, number]>;
+  /** An optional `special` pose: played while the stage ability fires (the Great Hammerhead's Electric Pulse). */
+  special: Array<[string, number]>;
+  /** An optional `hatch` pose on a juvenile: played once when the hatchling breaks out of its egg. */
+  hatch: Array<[string, number]>;
 }
 
 const ALPH = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
@@ -132,6 +136,8 @@ export function poseMap(p: StudioProject): PoseMap {
     celebrate: frames('celebrate'),
     dead: frames('dead')[0],
     walk: frames('walk'),
+    special: frames('special'),
+    hatch: frames('hatch'),
   };
 }
 
@@ -149,8 +155,12 @@ export interface SkinFrames {
   dead?: string;
   /** Walking on land (from the optional `walk` pose); missing = the swim frames. */
   walk?: string[];
+  /** The stage ability's animation (optional `special` pose). */
+  special?: string[];
+  /** Breaking out of the egg, played once on hatching (optional `hatch` pose of a juvenile). */
+  hatch?: string[];
   /** Frames per second set in the studio for each pose (the game plays them at that speed). */
-  fps?: { idle?: number; swim?: number; celebrate?: number; walk?: number };
+  fps?: { idle?: number; swim?: number; celebrate?: number; walk?: number; special?: number; hatch?: number };
 }
 
 interface TextureHost {
@@ -189,11 +199,15 @@ export function buildSkinTexture(host: TextureHost, key: string, p: StudioProjec
     celebrate: map.celebrate.map((f) => want(f)!),
     dead: want(map.dead),
     walk: map.walk.length ? map.walk.map((f) => want(f)!) : undefined,
+    special: map.special.length ? map.special.map((f) => want(f)!) : undefined,
+    hatch: map.hatch.length ? map.hatch.map((f) => want(f)!) : undefined,
     fps: {
       idle: poseFps(p, map.idle[0]?.[0]),
       swim: poseFps(p, map.swim[0]?.[0]),
       celebrate: poseFps(p, map.celebrate[0]?.[0]),
       walk: poseFps(p, map.walk[0]?.[0]),
+      special: poseFps(p, map.special[0]?.[0]),
+      hatch: poseFps(p, map.hatch[0]?.[0]),
     },
   };
 

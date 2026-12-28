@@ -231,6 +231,20 @@ sprinting), jumps once per fresh push up (`jumpPressed`: up or an up-diagonal, d
 `swimSpeedMul` (`envSpeed`), holds its breath for `breathSeconds` with its head under (`breath`, refilled `breathRefill` x faster out
 of it; not in boss caves), then loses `drownDamagePerSecond` of max health a second (death cause `drowned`); the HUD shows "Holding
 breath" / "OUT OF BREATH"; up at the surface jumps it out (`checkLeap(intent)`). Abilities Lunge / Feeding Frenzy / Crushing Bite. Breath lasts 60 s.
+**Great Hammerhead** (id `hammerhead`, Dec 28, v0.98) is the eighth hero, added at Rhopers' request during the content freeze:
+his ten strips (`tools/hammerhead/01_hatch.png` ... `10_idle.png`, five numbered frames each, facing left, white background
+with a drop shadow). `tools/hammerhead/convert_hammerhead.py` (PIL + numpy) cuts each strip into its 5 cells, clears the
+background, shadow, numbers and small motion marks (the hatch and electric strips keep their sparks and shell pieces), samples
+every frame at one scale (2.75 source px per art px) onto the `hammerhead` framework (100x64, body center = canvas center),
+maps colors to Endesga 32 plus signature `#afeff6`, `#84cedf`, `#ebda96` (electric glow and sparks; only strongly colored
+pixels may use them), turns the frames right and pins the snout in swim, idle and bite frames. Hatchling = Rhopers' own egg
+drawings (so `egg_hatchling.py` skips it): idle = looking around, move = the egg bob, bite (open = frame 2), hurt, shout as roar.
+Juvenile and adult share the free shark: idle, swim, bite, hurt, roar = the electric strip, plus two **optional poses** any
+design may have (`PoseMap`/`SkinFrames` `special` and `hatch`, `Fish.playSpecial`/`playHatch`, played once over everything
+else): `special` plays while the stage ability fires, `hatch` (on a juvenile) plays once when `evolve` reaches the juvenile.
+Abilities Dart / **Electric Pulse** (`shock`: `tailSlam('shock')`, slam's burst with its own numbers, a cyan ring, a flash and
+the special pose) / Feeding Frenzy. Agile (turnSpeed 6), thin hide (armor 0.08). E2E `hammerhead.mjs` (shard "heroes 1"; its
+screenshots are uploaded as the `hero-screenshots-*` artifact).
 **Land life and air spots (Nov 30, `src/scenes/LandLifeSystem.ts`, pure rules `src/systems/landLife.ts`, art `src/systems/landCritterArt.ts`,
 `balance.json` "landLife")**: critters (Chicken and Lizard and Beach Crab on sand/mangrove/volcano, Penguin on icebergs; original
 pixel grids, auto-outlined, 2 walk frames, drawn at 3 world px per art px) walk the flat block tops above the water (`walkSpans`, one
@@ -245,7 +259,7 @@ E2E: `raptor.mjs`, `land_life.mjs`; unit:
 `tests/landLife.test.ts`.
 Abilities: croc Shell Guard / Lunge / Death Roll; Elder Croc Lunge / Death Roll / Crushing Bite (armor 0.3, slower); Mosa Dart / Tail Slam / Crushing Bite;
 White Shark Dart / Lunge / Feeding Frenzy (a short bite and speed boost on top of the perks); Elder Shark Lunge / Crushing Bite /
-Feeding Frenzy (tougher skin than the White Shark); Spino Lunge / Tail Slam / Feeding Frenzy (fast, armor 0.15).
+Feeding Frenzy (tougher skin than the White Shark); Spino Lunge / Tail Slam / Feeding Frenzy (fast, armor 0.15); Great Hammerhead Dart / Electric Pulse / Feeding Frenzy (agile, armor 0.08).
 
 ## Sprite Studio -> game (`src/skins.ts`, `public/studio/index.html`)
 Every creature look (hero stages and reef creatures) is a studio project id. The menu loads them all with
@@ -753,7 +767,7 @@ invulnerability. Armor per species (`armor` in species.json).
 - [x] Since then (Nov 21 to Dec 2): Tides, gates, 7 regions, ~40 creatures, 7 heroes (2 amphibious or land), 3 boss arenas,
   Trench Mountain, players and saves, Sprite Studio skins, offline play, tutorial tips, playtest and problem logs on the device
 - [ ] **Beta for family and friends (development part, reviewed Dec 4; replaces the Nov 25 "MVP finish line").** Content is
-  frozen: no new heroes, regions or bosses until the beta ships. One small PR per step:
+  frozen: no new heroes, regions or bosses until the beta ships (exception, Dec 28: Rhopers asked for the Great Hammerhead). One small PR per step:
   1. Freeze and clean up (this roadmap; the perk safety net deployed; the gates test charges like a player)
   2. Speed check on the iPad and a cheap Android phone (`?perf=1`); an automatic low-detail mode if it stutters
   3. First visit on a phone: load time, the tutorial for a brand-new player (land heroes too), a "turn your phone" hint

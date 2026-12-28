@@ -2509,6 +2509,15 @@
       "stunSeconds": 1.0,
       "cooldownSeconds": 6
     },
+    "shock": {
+      "name": "Electric Pulse",
+      "label": "SHOCK",
+      "_comment": "The Great Hammerhead's juvenile ability: like Tail Slam, every fish around it takes a hit and is stunned, a little wider and longer, with less damage.",
+      "radiusMul": 3.4,
+      "damageMul": 1.0,
+      "stunSeconds": 1.4,
+      "cooldownSeconds": 7
+    },
     "crush": {
       "name": "Crushing Bite",
       "label": "CRUSH",
@@ -2836,6 +2845,39 @@
           "art": {
             "radius": 14,
             "mouthReach": 3.0,
+            "mouthRadius": 0.7
+          }
+        }
+      }
+    },
+    "hammerhead": {
+      "name": "Great Hammerhead",
+      "blurb": "Hatches from its egg in a flash of lightning. Turns quickly and senses prey from far away. Dart, Electric Pulse, Feeding Frenzy.",
+      "stages": {
+        "hatchling": {
+          "skin": "hammerhead-hatchling",
+          "ability": "dart",
+          "art": {
+            "radius": 16,
+            "mouthReach": 2.8,
+            "mouthRadius": 0.7
+          }
+        },
+        "juvenile": {
+          "skin": "hammerhead-juvenile",
+          "ability": "shock",
+          "art": {
+            "radius": 14,
+            "mouthReach": 3.2,
+            "mouthRadius": 0.7
+          }
+        },
+        "adult": {
+          "skin": "hammerhead-adult",
+          "ability": "frenzy",
+          "art": {
+            "radius": 14,
+            "mouthReach": 3.2,
             "mouthRadius": 0.7
           }
         }

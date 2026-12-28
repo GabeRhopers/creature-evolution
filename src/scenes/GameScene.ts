@@ -219,7 +219,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   abilityCooldown = 0;
   private shellTimer = 0;
   private rollTimer = 0;
-  private slamFx: { x: number; y: number; r: number; t: number } | null = null;
+  private slamFx: { x: number; y: number; r: number; t: number; color: number } | null = null;
   private frenzyTimer = 0;
   /** Level saved by the last Checkpoint Crab defeated this run (0 = none yet). */
   crabLevel = 0;
@@ -798,6 +798,8 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     const st = p.stage!;
     const ab = BALANCE.abilities;
     this.applyLook();
+    // A juvenile design with a `hatch` pose (the Great Hammerhead) plays it once: the egg bursts and the shark swims free.
+    if (st.id === 'juvenile') p.playHatch();
     p.hp = p.maxHp;
     this.stomach.setLevel(p.level);
     p.invulnTimer = Math.max(p.invulnTimer, ab.evolveShieldSeconds);
@@ -869,8 +871,8 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       this.hud.popup('Shell Guard!', p.x, p.y - p.size * 1.6, false, '#fff3c4');
       return;
     }
-    if (st.ability === 'slam') {
-      this.tailSlam();
+    if (st.ability === 'slam' || st.ability === 'shock') {
+      this.tailSlam(st.ability);
       return;
     }
     if (st.ability === 'frenzy') {
@@ -919,16 +921,23 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     if (killed) this.kill(best, this.playerCreature);
   }
 
-  /** Tail Slam: every fish around you takes a hit and is stunned. Works even with nothing in reach. */
-  private tailSlam(): void {
+  /**
+   * Tail Slam: every fish around you takes a hit and is stunned. Works even with nothing in reach. The Great Hammerhead's
+   * Electric Pulse (`shock`) is the same burst with its own numbers, an electric-blue ring and its `special` pose.
+   */
+  private tailSlam(kind: 'slam' | 'shock' = 'slam'): void {
     const p = this.player;
-    const cfg = BALANCE.abilities.slam;
+    const cfg = BALANCE.abilities[kind];
     this.abilityCooldown = cfg.cooldownSeconds * p.mods.cooldown;
     const radius = p.size * cfg.radiusMul;
-    this.slamFx = { x: p.x, y: p.y, r: radius, t: 0.35 };
+    this.slamFx = { x: p.x, y: p.y, r: radius, t: 0.35, color: kind === 'shock' ? 0x2ce8f5 : 0xc0cbdc };
     this.cameras.main.shake(220, 0.008);
     this.sfx.stun();
     this.burst(p.x, p.y, p.size * 1.2);
+    if (kind === 'shock') {
+      p.playSpecial();
+      this.cameras.main.flash(160, 180, 240, 250);
+    }
     let hits = 0;
     for (const c of this.creatures.slice()) {
       if (!c.brain || !c.fish.active) continue;
@@ -942,7 +951,8 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       c.brain.onHurt(this.playerCreature);
       if (killed) this.kill(c, this.playerCreature);
     }
-    this.hud.popup(hits ? `TAIL SLAM x${hits}` : 'TAIL SLAM', p.x, p.y - p.size * 1.6, hits > 0, '#ffb36b');
+    const word = cfg.name.toUpperCase();
+    this.hud.popup(hits ? `${word} x${hits}` : word, p.x, p.y - p.size * 1.6, hits > 0, kind === 'shock' ? '#afeff6' : '#ffb36b');
   }
 
   private updateAbility(dt: number): void {
@@ -972,7 +982,7 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       const f = this.slamFx;
       f.t -= dt;
       const k = 1 - Math.max(0, f.t) / 0.35;
-      g.lineStyle(4, 0xc0cbdc, 0.8 * (1 - k));
+      g.lineStyle(4, f.color, 0.8 * (1 - k));
       g.strokeCircle(f.x, f.y, f.r * (0.4 + 0.6 * k));
       if (f.t <= 0) this.slamFx = null;
     }

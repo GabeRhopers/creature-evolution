@@ -57,7 +57,7 @@ jobs:
           - shard: saves 4
             suites: sargasso test_options mosa elder
           - shard: heroes 1
-            suites: fang skins shark
+            suites: fang skins shark hammerhead
           - shard: heroes 2
             suites: spino raptor raptor_touch land_life elder_land bosses_more
           - shard: creatures 1
@@ -107,6 +107,14 @@ jobs:
             echo "::endgroup::"
           done
           exit $fail
+      # Screenshots of new heroes for the pull request (only the shard that plays them has any).
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hero-screenshots-${{ strategy.job-index }}
+          path: /home/claude/stages/hammerhead_*.png
+          if-no-files-found: ignore
+          retention-days: 7
 
   # Safari's engine (WebKit) on an iPhone-sized touch screen (beta, Dec 13): family testers on iPhones play in Safari, and
   # every other suite runs in Chrome. Kept out of the "browser" summary for now, so a WebKit-only problem shows here
