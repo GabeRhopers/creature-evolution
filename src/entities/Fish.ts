@@ -100,6 +100,11 @@ export class Fish extends Phaser.Physics.Arcade.Sprite {
   /** Per-stage art geometry (overrides the species art). */
   private artOverride: StageDef['art'] | null = null;
   private celebrateAnim = 0;
+  /** Seconds left of the `special` pose (the stage ability's animation) and of the one-time `hatch` pose. */
+  private specialAnim = 0;
+  private specialLen = 0;
+  private hatchAnim = 0;
+  private hatchLen = 0;
   /** Frames from a Sprite Studio drawing, replacing the species art (player only). */
   private skinFrames: NonNullable<NonNullable<Species['art']>['frames']> | null = null;
   private animClock = 0;
@@ -206,10 +211,28 @@ export class Fish extends Phaser.Physics.Arcade.Sprite {
     this.celebrateAnim = 1.1;
   }
 
+  /** Play the `special` pose (the stage ability's animation) once, if the art has one. Returns whether it plays. */
+  playSpecial(): boolean {
+    const f = (this.skinFrames as { special?: string[] } | null)?.special;
+    if (!f?.length) return false;
+    this.specialLen = this.specialAnim = f.length / ((this.skinFrames?.fps as { special?: number } | undefined)?.special ?? 8);
+    return true;
+  }
+
+  /** Play the `hatch` pose (breaking out of the egg) once, if the art has one. Returns whether it plays. */
+  playHatch(): boolean {
+    const f = (this.skinFrames as { hatch?: string[] } | null)?.hatch;
+    if (!f?.length) return false;
+    this.hatchLen = this.hatchAnim = f.length / ((this.skinFrames?.fps as { hatch?: number } | undefined)?.hatch ?? 6);
+    return true;
+  }
+
   /** Use frames from another texture (a Sprite Studio drawing). Same frame size as the original art. */
-  applySkin(texture: string, frames: { swim: string[]; idle?: string[]; bite?: string; biteSeq?: string[]; biteOpen?: number; rest?: string; damage?: string; celebrate?: string[]; dead?: string; fps?: { idle?: number; swim?: number; celebrate?: number } }): void {
+  applySkin(texture: string, frames: { swim: string[]; idle?: string[]; bite?: string; biteSeq?: string[]; biteOpen?: number; rest?: string; damage?: string; celebrate?: string[]; dead?: string; special?: string[]; hatch?: string[]; fps?: { idle?: number; swim?: number; celebrate?: number; special?: number; hatch?: number } }): void {
     if (!frames.swim.length) return;
     this.skinFrames = { ...frames, celebrate: frames.celebrate?.length ? frames.celebrate : undefined };
+    this.specialAnim = 0;
+    this.hatchAnim = 0;
     this.setTexture(texture, frames.swim[0]);
   }
 
@@ -543,6 +566,9 @@ export class Fish extends Phaser.Physics.Arcade.Sprite {
     const fps = this.skinFrames?.fps;
     this.biteAnim = Math.max(0, this.biteAnim - dt);
     this.celebrateAnim = Math.max(0, this.celebrateAnim - dt);
+    this.specialAnim = Math.max(0, this.specialAnim - dt);
+    this.hatchAnim = Math.max(0, this.hatchAnim - dt);
+    const fx = frames as { special?: string[]; hatch?: string[] };
     let frame: string;
     // On land the body is moved by GameScene (no velocity): it tells us the walking speed in `landSpeed`.
     const speed = this.landSpeed >= 0 ? this.landSpeed : this.arcadeBody.velocity.length();
@@ -557,7 +583,12 @@ export class Fish extends Phaser.Physics.Arcade.Sprite {
       }
     }
     const jawFrame = this.jaw && seq ? this.jawFrame(seq, (frames as { biteOpen?: number }).biteOpen) : null;
-    if (jawFrame) {
+    if (this.hatchAnim > 0 && fx.hatch?.length) {
+      // Breaking out of the egg: played once, start to end, over everything else.
+      frame = fx.hatch[Math.min(fx.hatch.length - 1, Math.floor((1 - this.hatchAnim / this.hatchLen) * fx.hatch.length))];
+    } else if (this.specialAnim > 0 && fx.special?.length) {
+      frame = fx.special[Math.min(fx.special.length - 1, Math.floor((1 - this.specialAnim / this.specialLen) * fx.special.length))];
+    } else if (jawFrame) {
       frame = jawFrame;
     } else if (this.jaw?.phase === 'snap') {
       // Jaws shut: the plain swim frame (closed mouth) for the rest of the recovery.

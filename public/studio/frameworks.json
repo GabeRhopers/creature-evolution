@@ -217,5 +217,20 @@
     ],
     "pixelScale": 2,
     "notes": "The seventh playable hero and the first land hero: Mike's red feathered raptor with teal feathers and a grey beak, from three sheets (idle, walk, bite; 4 frames each, facing left), converted by tools/raptor/convert_raptor.py with the Sprite Studio skin engine. Long tail and a tall crest; the snout stays put in the walk and bite frames."
+  },
+  "hammerhead": {
+    "extends": "default",
+    "name": "Great Hammerhead",
+    "canvas": [
+      100,
+      64
+    ],
+    "bodyRadius": 14,
+    "mouth": [
+      94,
+      42
+    ],
+    "pixelScale": 2,
+    "notes": "The eighth playable hero (Dec 28): the Great Hammerhead from Rhopers' ten strips (egg: hatch, hurt, bite, look around, idle; free shark: electric attack, hurt, bite, swim, idle), converted by tools/hammerhead/convert_hammerhead.py. Tall canvas: the shark swims nose-down and its electric glow and the hatching shell pieces reach past the body. Two extra poses: special (the Electric Pulse ability) and, on the juvenile, hatch (played once when it breaks out of the egg). The snout stays put in the swim, idle and bite frames."
   }
 }

@@ -5,8 +5,8 @@ import { stageAt } from '../src/systems/growth';
 afterEach(() => setHero(DEFAULT_HERO));
 
 describe('heroes', () => {
-  it('offers the crocodile, Mosa, the White Shark, the Elder Shark (fang), the Elder Croc, Spino and the Drifter Raptor, each with a species', () => {
-    expect(HEROES.map((h) => h.id)).toEqual(['crocodile', 'mosa', 'white_shark', 'fang', 'elder_croc', 'spino', 'raptor']);
+  it('offers the crocodile, Mosa, the White Shark, the Elder Shark (fang), the Elder Croc, Spino, the Drifter Raptor and the Great Hammerhead, each with a species', () => {
+    expect(HEROES.map((h) => h.id)).toEqual(['crocodile', 'mosa', 'white_shark', 'fang', 'elder_croc', 'spino', 'raptor', 'hammerhead']);
     for (const h of HEROES) expect(SPECIES[h.id], h.id).toBeDefined();
     expect(DEFAULT_HERO).toBe('crocodile');
     expect(isHero('mosa')).toBe(true);
