@@ -6,6 +6,7 @@ import { toggleTuningPanel } from '../ui/tuning';
 import { Bubbles } from '../systems/Bubbles';
 import { currentMap, ORIGINAL } from '../map/edits';
 import { TILE } from '../systems/tileIslands';
+import { islandJump, ledgeGrabAt, nearestSide, type IslandJump } from '../systems/islandJump';
 import { C, makeGiantKelp, makeKelp, makeOutcrop, makeRay, makeRock, makeShelf, STRUCTURE_LOOKS, makeSilhouette, makeWater, makeWaterBlend, regionStops } from '../systems/worldTextures';
 import { Terrain, type TerrainConfig } from '../systems/terrain';
 import { SpatialGrid } from '../systems/spatialGrid';
@@ -2980,25 +2981,69 @@ export class GameScene extends Phaser.Scene implements AIWorld {
    * Sprinting up through the surface fast enough launches you into the air. A land hero just pushes up at the surface
    * to jump out (it is a walker: no sprint needed).
    */
-  private checkLeap(intent?: { dirY: number }): void {
+  private checkLeap(intent?: { dirX?: number; dirY: number }): void {
     const p = this.player;
     const body = p.arcadeBody;
     const L = BALANCE.land;
     if (this.shellTimer > 0 || this.evolveLock > 0 || p.stunned) return;
     const lh = this.landHero;
+    const A = L.assist;
+    // The island jump (Jan 1, 2027): next to an island, the leap is aimed onto its first step (src/systems/islandJump.ts).
+    const aimed = (): IslandJump | null => {
+      if (!intent || this.arena) return null;
+      const dx = intent.dirX ?? 0;
+      const foot = body.halfHeight * 0.85;
+      return islandJump(
+        this.terrain.islands,
+        { x: p.x, feet: p.y + foot, half: this.boxHalf(), height: Math.min(foot * 2, TILE * 1.5) },
+        dx > 0.2 ? 1 : dx < -0.2 ? -1 : 0,
+        BALANCE.world.surfaceY,
+        lh ? lh.gravity : L.gravity,
+        A,
+      );
+    };
     if (lh && intent && intent.dirY < -0.5 && p.y - p.size <= BALANCE.world.surfaceY + 8 && body.velocity.y < 0) {
       this.landState = 'air';
       this.jumpReady = false; // let go of up before the next jump on land
-      body.setVelocity(Phaser.Math.Clamp(body.velocity.x, -lh.airSpeedMax, lh.airSpeedMax), -lh.exitJumpSpeed);
+      const j = aimed();
+      this.startLeap(j);
+      if (!j) body.setVelocity(Phaser.Math.Clamp(body.velocity.x, -lh.airSpeedMax, lh.airSpeedMax), -lh.exitJumpSpeed);
       this.sfx.splash();
       this.burst(p.x, BALANCE.world.surfaceY, p.size * 0.5);
       return;
     }
-    if (!p.isSprinting || p.y - p.size > BALANCE.world.surfaceY + 16 || body.velocity.y > -L.jumpSpeed) return;
+    if (!p.isSprinting || p.y - p.size > BALANCE.world.surfaceY + 16) return;
+    // A sea hero next to an island: sprinting up (even slowly, even at a slant) jumps onto it.
+    const j = intent && intent.dirY < -A.minUp && body.velocity.y < -A.minRise ? aimed() : null;
+    if (!j && body.velocity.y > -L.jumpSpeed) return;
     this.landState = 'air';
-    body.setVelocity(body.velocity.x, Math.max(-L.maxJumpSpeed, body.velocity.y * 1.25));
+    this.jumpReady = false;
+    this.startLeap(j);
+    if (!j) body.setVelocity(body.velocity.x, Math.max(-L.maxJumpSpeed, body.velocity.y * 1.25));
     this.sfx.splash();
     this.burst(p.x, BALANCE.world.surfaceY, p.size * 0.5);
+  }
+
+  /** The island jump under way: its sideways throw and which way the island is (for the ledge grab), and for how long. */
+  private leap: { vx: number; dir: 1 | -1; t: number } | null = null;
+  private startLeap(j: IslandJump | null): void {
+    this.leap = null;
+    if (!j) return;
+    this.player.arcadeBody.setVelocity(j.vx, j.vy);
+    // Long enough to reach the apex and come down onto the step.
+    this.leap = { vx: j.vx, dir: j.vx < 0 ? -1 : 1, t: -j.vy / (this.landHero ? this.landHero.gravity : BALANCE.land.gravity) + 0.6 };
+  }
+
+  /** Half the width of the hero's box out of the water (the box `TileIslands.moveBox` moves). */
+  private boxHalf(): number {
+    return Math.max(4, Math.min(this.player.arcadeBody.halfWidth * 0.6, TILE * 0.9));
+  }
+
+  /** The player is in the water near the surface, next to an island it could jump onto (the coach's island tip). */
+  get nearIsland(): boolean {
+    const p = this.player;
+    if (!p || this.landState !== 'water' || p.y - p.size > BALANCE.world.surfaceY + 60) return false;
+    return !!nearestSide(this.terrain.islands, p.x, this.boxHalf(), 0, BALANCE.land.assist.range * 0.8);
   }
 
   /**
@@ -3012,9 +3057,14 @@ export class GameScene extends Phaser.Scene implements AIWorld {
     const L = BALANCE.land;
     const surfaceY = BALANCE.world.surfaceY;
     const foot = body.halfHeight * 0.85;
-    const half = Math.max(4, Math.min(body.halfWidth * 0.6, TILE * 0.9));
+    const half = this.boxHalf();
     const height = Math.min(foot * 2, TILE * 1.5);
     const land = this.terrain.islands;
+    if (this.landState !== 'air') this.leap = null;
+    if (this.leap) {
+      this.leap.t -= dt;
+      if (this.leap.t <= 0) this.leap = null;
+    }
     if (this.landState === 'air') {
       // Some steering in the air (so a hop toward a higher block can get onto it).
       let vx = body.velocity.x * Math.pow(0.99, dt * 60);
@@ -3034,14 +3084,17 @@ export class GameScene extends Phaser.Scene implements AIWorld {
           vx *= 0.3;
         }
       }
-      const capX = lhA ? (this.pounceT > 0 ? BALANCE.landLife.pounce.speedX : lhA.airSpeedMax) : Infinity;
+      // The island jump may throw a land hero faster sideways than airSpeedMax (it is aimed; it never flings it past the step).
+      const capX = lhA ? Math.max(this.pounceT > 0 ? BALANCE.landLife.pounce.speedX : lhA.airSpeedMax, this.leap ? Math.abs(this.leap.vx) : 0) : Infinity;
       if (lhA) vx = Phaser.Math.Clamp(vx, -capX, capX);
       body.setVelocity(vx, body.velocity.y + (lhA ? lhA.gravity : L.gravity) * dt);
       p.heading = Math.atan2(body.velocity.y, body.velocity.x || 0.001);
       this.dropT -= dt;
       const m = land.moveBox(p.x, p.y + foot, half, height, body.velocity.x, body.velocity.y, dt, this.dropT > 0);
       body.reset(m.x, m.feet - foot);
-      body.setVelocity(m.vx, m.vy);
+      // On the island jump, a bump against a lower step keeps the throw going once the feet clear it.
+      const keepVx = this.leap && m.bumped && m.vx === 0 && m.vy < 0 ? this.leap.vx : m.vx;
+      body.setVelocity(keepVx, m.vy);
       const grab = m.landed ? null : this.ledgeGrab(m.x, m.feet, half, intent, m.bumped);
       if (grab) {
         // Ledge grab: pulled up onto the top of the block it was jumping at.
@@ -3086,8 +3139,8 @@ export class GameScene extends Phaser.Scene implements AIWorld {
         // never jumps, and holding up jumps once, not over and over.
         this.landState = 'air';
         body.setVelocity(Phaser.Math.Clamp(speed, -lh.airSpeedMax, lh.airSpeedMax), -lh.jumpSpeed);
-      } else if (!lh && intent.sprint && intent.dirY < -0.4) {
-        // Sea heroes hop with sprint + up (a land hero jumps above, once per push).
+      } else if (!lh && ((intent.sprint && intent.dirY < -0.4) || this.jumpPressed(intent))) {
+        // Sea heroes hop with a fresh push up (Jan 1, 2027: no sprint needed, like a land hero) or with sprint + up.
         this.landState = 'air';
         body.setVelocity(speed * 1.5, -L.hopSpeed);
       }
@@ -3103,16 +3156,10 @@ export class GameScene extends Phaser.Scene implements AIWorld {
   private ledgeGrab(x: number, feet: number, half: number, intent: { dirX: number; strength: number }, bumped: boolean): { x: number; feet: number } | null {
     const dir = intent.strength > 0.2 && Math.abs(intent.dirX) > 0.3 ? Math.sign(intent.dirX) : 0;
     if (!dir && !bumped) return null;
-    const land = this.terrain.islands;
-    const look = dir || (this.player.heading && Math.cos(this.player.heading) < 0 ? -1 : 1);
-    const ax = x + look * (half + TILE * 0.5);
-    const top = land.topAt(ax);
-    if (top === null || top > BALANCE.world.surfaceY) return null;
-    if (feet < top - 2 || feet - top > BALANCE.land.ledgeGrab) return null;
-    // Stand fully on the top, clear of the wall.
-    const nx = ax + look * Math.max(0, half - TILE * 0.5 + 2);
-    if (land.boxHits(nx - half, top - TILE, nx + half, top - 0.5) || !land.standing(nx, top, half)) return null;
-    return { x: nx, feet: top };
+    // Which way to look: the push, else the island jump's way (a straight-up jump beside an island's right side used to
+    // look right, away from it, because the heading of a straight-up throw points right), else the heading.
+    const look = (dir || this.leap?.dir || (this.player.heading && Math.cos(this.player.heading) < 0 ? -1 : 1)) as 1 | -1;
+    return ledgeGrabAt(this.terrain.islands, x, feet, half, look, BALANCE.world.surfaceY, BALANCE.land.ledgeGrab);
   }
 
   /** Up was let go since the last jump (a land hero jumps once per push). */

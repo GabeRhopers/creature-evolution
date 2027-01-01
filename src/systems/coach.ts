@@ -24,6 +24,10 @@ export interface CoachFacts {
   land?: boolean;
   /** The player is in the water now (a land hero holding its breath). */
   inWater?: boolean;
+  /** At the surface next to an island it can jump onto (Jan 1, 2027). */
+  nearIsland?: boolean;
+  /** The hero jumps out of the water with a push up, no sprint (the land heroes, the Elder Croc too). */
+  jumper?: boolean;
 }
 
 export interface CoachStep {
@@ -70,7 +74,18 @@ export const COACH_TIPS: CoachTip[] = [
   { id: 'hunted', text: (f) => (f.land && !f.inWater ? 'Something is hunting you! Run away or jump to safety' : 'Something is hunting you! Swim away or hide in kelp'), when: (f) => f.hunted },
   // A land hero's first swim: its air runs out (beta step 3, Dec 11).
   { id: 'air', text: () => 'In the sea you hold your breath: get back on land or find bubbles before your air runs out', when: (f) => !!f.land && !!f.inWater },
+  // Getting onto the islands (Jan 1, 2027): nothing said how. Shown once, the first time you swim up beside one.
+  { id: 'island', text: (f) => islandHint(f), when: (f) => !!f.nearIsland },
 ];
+
+/** How to jump onto an island from the water, for the controls in use. */
+export function islandHint(f: Pick<CoachFacts, 'touch' | 'pad' | 'oneHand' | 'jumper'>): string {
+  if (f.jumper) return f.oneHand ? 'Next to an island: slide up to jump onto it' : 'Next to an island: push up at the surface to jump onto it';
+  if (f.oneHand) return 'Next to an island: slide up past the ring to jump onto it';
+  if (f.pad) return 'Next to an island: hold sprint and swim up to jump onto it';
+  if (f.touch) return 'Next to an island: hold SPRINT and swim up to jump onto it';
+  return 'Next to an island: hold Shift and swim up to jump onto it';
+}
 
 export interface CoachState {
   /** Index of the current step (COACH_STEPS.length = all done). */

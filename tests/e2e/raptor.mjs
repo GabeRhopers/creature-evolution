@@ -34,7 +34,7 @@ const run = await G(() => new Promise((res) => {
   g.events.on('postupdate', tick);
 }));
 await p.keyboard.up('ArrowRight');
-ok(run.speed > 150 && run.land === 'land' && run.dry === 0, `it runs on land (${Math.round(run.speed)} px/s, a sea hero crawls at 90) and never dries out`);
+ok(run.speed > 150 && run.land === 'land' && run.dry === 0, `it runs on land (${Math.round(run.speed)} px/s, a sea hero crawls at 120) and never dries out`);
 
 // Up jumps.
 await p.keyboard.down('ArrowUp');
