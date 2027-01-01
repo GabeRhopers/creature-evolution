@@ -245,6 +245,11 @@ else): `special` plays while the stage ability fires, `hatch` (on a juvenile) pl
 Abilities Dart / **Electric Pulse** (`shock`: `tailSlam('shock')`, slam's burst with its own numbers, a cyan ring, a flash and
 the special pose) / Feeding Frenzy. Agile (turnSpeed 6), thin hide (armor 0.08). E2E `hammerhead.mjs` (shard "heroes 1"; its
 screenshots are uploaded as the `hero-screenshots-*` artifact).
+**Late designs (Jan 1, v0.98.1)**: the home screen waits at most 4 s for the creature looks before a run starts. On Rhopers'
+iPhone a Great Hammerhead run (the biggest designs) started before its design arrived, and `applyLook` fell back to the
+species' placeholder art (the crocodile atlas frames) for the whole stage. `GameScene.fetchLookLater` now fetches a missing
+stage design and calls `applyLook` again when it arrives. E2E: `hammerhead.mjs` delays the designs by 7 s; `safari.mjs` step 5
+picks the hammerhead with a real tap on an iPhone 13 screen and starts a run.
 **Land life and air spots (Nov 30, `src/scenes/LandLifeSystem.ts`, pure rules `src/systems/landLife.ts`, art `src/systems/landCritterArt.ts`,
 `balance.json` "landLife")**: critters (Chicken and Lizard and Beach Crab on sand/mangrove/volcano, Penguin on icebergs; original
 pixel grids, auto-outlined, 2 walk frames, drawn at 3 world px per art px) walk the flat block tops above the water (`walkSpans`, one

@@ -39,7 +39,7 @@ import { Stomach } from '../systems/Stomach';
 import { Sfx } from '../audio/Sfx';
 import { PlayerBot } from '../dev/PlayerBot';
 import { saves, type Checkpoint, type DeathCause } from '../save';
-import { buildSkinTexture, getActiveSkin, getStageLook, heroLookSkin, validateProject, type SkinArt, type SkinFrames, type StudioProject } from '../skins';
+import { buildSkinTexture, getActiveSkin, getStageLook, heroLookSkin, loadStageLooks, validateProject, type SkinArt, type SkinFrames, type StudioProject } from '../skins';
 import { stageIndex } from '../systems/growth';
 import { playerTwist, twistFor, type RegionTwist } from '../systems/regionTwists';
 import { earlyHelpMods, offerPerks, perkById, perkMods, perksOwed } from '../systems/perks';
@@ -784,12 +784,34 @@ export class GameScene extends Phaser.Scene implements AIWorld {
         p.setArt(built.art ?? st.art);
         return;
       }
+      if (st && !look) this.fetchLookLater(st.skin, skinId);
     } catch (err) {
       console.warn('look not applied', err);
       window.dispatchEvent(new CustomEvent('ce:skinfailed'));
     }
     p.clearSkin();
     p.setArt(null);
+  }
+
+  /**
+   * The stage's design was not loaded yet when the run started (Jan 1 bug: the home screen waits at most 4 s for the
+   * creature looks, so on a slow phone a Great Hammerhead run began before its design arrived and stayed drawn with the
+   * crocodile placeholder art for the whole stage). Fetch that design now and dress the player as soon as it is here.
+   */
+  private lookWaits = new Set<string>();
+  private fetchLookLater(skin: string, skinId: string | null): void {
+    const key = skin + '|' + (skinId ?? '');
+    if (this.lookWaits.has(key)) return;
+    this.lookWaits.add(key);
+    const player = this.player;
+    void loadStageLooks(skinId ? [skinId, skin] : [skin])
+      .catch(() => undefined)
+      .then(() => {
+        this.lookWaits.delete(key);
+        // Still the same run and stage, and the design is here now.
+        if (this.player !== player || !player.active || player.stage?.skin !== skin) return;
+        if ((skinId ? getStageLook(skinId) : null) ?? getStageLook(skin)) this.applyLook();
+      });
   }
 
   /** Grew into the next stage: new look, full heal, a short safe moment, a new ability. */

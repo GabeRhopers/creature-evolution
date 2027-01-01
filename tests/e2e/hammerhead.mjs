@@ -55,5 +55,22 @@ ok(s.stage==='adult' && s.tex==='stage_hammerhead_adult' && s.ability==='FRENZY'
 await G(()=>{const g=window.game.scene.getScene('Game'); g.cameras.main.setZoom(1.6);}); await p.waitForTimeout(600);
 await shot('adult');
 ok(await G(()=>{const sp=window.game.scene.getScene('Game').player.species; return sp.turnSpeed>5 && sp.armor<0.12;}), 'it turns quickly with a thin hide');
+// Jan 1 bug: on a slow phone the run started before the hammerhead's designs arrived (the home screen waits at most 4 s)
+// and it stayed drawn as the crocodile placeholder. Delay those designs by 7 s: the run must switch to its own art.
+{
+  const ctx2 = await b.newContext({viewport:{width:390,height:844}, serviceWorkers:'block'});
+  const q = await ctx2.newPage(); q.setDefaultTimeout(60000);
+  q.on('pageerror',e=>errs.push(e.message));
+  await q.route('**/studio/seeds/hammerhead-*.json', async (r) => { await new Promise((res)=>setTimeout(res, 7000)); await r.continue(); });
+  const H=(f,a)=>q.evaluate(f,a);
+  const until = async (fn, ms) => { for (let t=0; t<ms; t+=200) { if (await H(fn).catch(()=>false)) return true; await q.waitForTimeout(200); } return false; };
+  await q.goto('http://localhost:4173/');
+  await until(()=>document.getElementById('home')?.classList.contains('open') && !!window.game?.scene.getScene('Game'), 90000);
+  await H(()=>{ document.getElementById('btnCreature').click(); document.querySelector('[data-hero="hammerhead"]').click(); });
+  await q.click('#btnPlay');
+  ok(await until(()=>{const g=window.game.scene.getScene('Game'); return g.player && !g.menuMode && g.player.species.id==='hammerhead';}, 30000), 'slow designs: the run is still a Great Hammerhead');
+  ok(await until(()=>window.game.scene.getScene('Game').player.texture.key==='stage_hammerhead_hatchling', 20000), 'slow designs: it switches to its own egg art as soon as the designs arrive: '+await H(()=>window.game.scene.getScene('Game').player.texture.key));
+  await ctx2.close();
+}
 ok(errs.length===0, 'no page errors '+errs.slice(0,3).join(' | '));
 await b.close();
