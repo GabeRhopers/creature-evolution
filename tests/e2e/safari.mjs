@@ -71,7 +71,7 @@ await shot('safari_death');
   await q.waitForTimeout(600);
   const hit = await H(() => { const b = document.querySelector('[data-hero="hammerhead"]').getBoundingClientRect(); const x = b.left + b.width / 2, y = Math.min(b.bottom - 8, window.innerHeight - 8); const e = document.elementFromPoint(x, y); return { x, y, top: b.top, bottom: b.bottom, vh: window.innerHeight, on: e?.closest('[data-hero]')?.dataset.hero ?? (e?.id || e?.tagName) }; });
   console.log('tap point on the hammerhead card: ' + JSON.stringify(hit));
-  ok(hit.on === 'hammerhead', "nothing covers the bottom of the Great Hammerhead's card (the Close button used to): " + hit.on);
+  ok(hit.on === 'hammerhead', "nothing covers the bottom of the Great Hammerhead's card (the sticky Close button sits below it): " + hit.on);
   await q.screenshot({ path: '/home/claude/stages/safari_picker.png' }).catch(() => {});
   await q.tap('[data-hero="hammerhead"]');
   await q.waitForTimeout(600);
