@@ -53,5 +53,36 @@ await G(() => window.game.scene.getScene('Game').playerDied(null, 'starved'));
 ok(await waitFor(() => window.game.scene.getScene('Hud').deathLayer.visible, null, 10000), 'the death screen shows');
 await shot('safari_death');
 
+// 5. Picking the Great Hammerhead on an iPhone (Rhopers, Jan 1: "I see the shark but it always loads the crocodile"):
+// a fresh page, a real tap on the last card of the gallery, then Play. The run must be the hammerhead, drawn with its own art.
+{
+  const q = await ctx.newPage();
+  const warns = [];
+  q.on('console', (m) => { if (m.type() === 'warning' || m.type() === 'error') warns.push(m.text()); });
+  q.on('pageerror', (e) => errs.push(e.message));
+  const H = (f, a) => q.evaluate(f, a);
+  const until = async (f, a, ms = 30000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await H(f, a).catch(() => false)) return true; await q.waitForTimeout(200); } return false; };
+  await q.goto('http://localhost:4173/');
+  await until(() => document.getElementById('home')?.classList.contains('open') && !!window.game?.scene.getScene('Game'), null, 90000);
+  await q.waitForTimeout(1500);
+  await q.tap('#btnCreature');
+  await q.waitForTimeout(500);
+  await H(() => document.querySelector('[data-hero="hammerhead"]').scrollIntoView({ block: 'end' }));
+  await q.waitForTimeout(600);
+  const hit = await H(() => { const b = document.querySelector('[data-hero="hammerhead"]').getBoundingClientRect(); const x = b.left + b.width / 2, y = Math.min(b.bottom - 8, window.innerHeight - 8); const e = document.elementFromPoint(x, y); return { x, y, top: b.top, bottom: b.bottom, vh: window.innerHeight, on: e?.closest('[data-hero]')?.dataset.hero ?? (e?.id || e?.tagName) }; });
+  console.log('tap point on the hammerhead card: ' + JSON.stringify(hit));
+  ok(hit.on === 'hammerhead', "nothing covers the bottom of the Great Hammerhead's card (the Close button used to): " + hit.on);
+  await q.screenshot({ path: '/home/claude/stages/safari_picker.png' }).catch(() => {});
+  await q.tap('[data-hero="hammerhead"]');
+  await q.waitForTimeout(600);
+  ok(await H(() => document.getElementById('creatureName').textContent === 'Great Hammerhead'), 'the home card shows the Great Hammerhead after the tap');
+  await q.tap('#btnPlay');
+  ok(await until(() => { const g = window.game.scene.getScene('Game'); return !!g.player && !g.menuMode && g.runTime > 1; }, null, 60000), 'Play starts a run');
+  const s = await H(() => { const pl = window.game.scene.getScene('Game').player; return { species: pl.species.id, tex: pl.texture.key, frame: pl.frame.name }; });
+  ok(s.species === 'hammerhead' && s.tex === 'stage_hammerhead_hatchling', 'Safari: the run is the Great Hammerhead in its own art: ' + JSON.stringify(s));
+  await q.screenshot({ path: '/home/claude/stages/safari_hammerhead.png' }).catch(() => {});
+  if (warns.length) console.log('console: ' + warns.slice(0, 8).join(' | '));
+}
+
 ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | '));
 await b.close();
