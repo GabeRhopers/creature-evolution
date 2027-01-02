@@ -63,7 +63,7 @@ jobs:
           - shard: creatures 1
             suites: crab enemy_settings enemies
           - shard: creatures 2
-            suites: hud creatures areas tides kelp
+            suites: hud creatures areas tides kelp remains
           - shard: creatures 3
             suites: fisher crowd bite_timeline stomach spawn_factors trench one_hand_land
           - shard: world 1
@@ -115,6 +115,7 @@ jobs:
           path: |
             /home/claude/stages/hammerhead_*.png
             /home/claude/stages/island_*.png
+            /home/claude/stages/remains_*.png
           if-no-files-found: ignore
           retention-days: 7
 

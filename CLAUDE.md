@@ -22,6 +22,11 @@ Owner tests mostly on an **iPad** (touch) and a laptop (keyboard/mouse).
 - Threat rule: X threatens Y if X can swallow Y, or X is an aggressive biter and
   >= 1.25x Y's size (`Brain.isThreat`). Combat lives in GameScene `bite/kill/updateRams`.
   Never move a fish directly; give it an intent.
+- **No cannibalism (Jan 2, 2027, Rhopers)**: no fish hunts, swallows or flees its own species, even starving, unless the
+  species is `cannibal` in species.json (only the giant octopus). Pure rule in `src/systems/diet.ts` (`mayEat`,
+  `sparesOwnKind`), used by `Brain.dietAllows/isThreat`. Remains after a kill: `src/systems/remains.ts` (`deathRemainsOf`):
+  a pixel look's `dead` pose, else its own body sinking greyed out; the 128 px atlas fish bone only for a fish still in atlas
+  art (at a pixel look's scale it came out huge and smooth: the man o' war bug). E2E: `remains.mjs` (creatures 2 shard).
 - `src/scenes/`: Boot (loads atlas), Game (world + entities), Light (time-of-day overlay), Hud (screen overlay).
 - Performance and stability (see `docs/ARCHITECTURE.md`): brains find nearby creatures through a spatial grid
   rebuilt each frame (`src/systems/spatialGrid.ts`, `AIWorld.nearby`, `ai.gridCell`); never loop over all creatures
