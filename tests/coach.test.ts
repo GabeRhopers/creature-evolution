@@ -80,3 +80,21 @@ describe('first minutes coach', () => {
     expect(stepCoach(s, F({ hunted: true }), 0.25).text).toBe(COACH_STEPS[0].text(F()));
   });
 });
+
+describe('the island tip (Jan 1, 2027)', () => {
+  it('says how to jump onto an island, once, for the controls in use', async () => {
+    const { islandHint } = await import('../src/systems/coach');
+    expect(islandHint({ touch: true })).toContain('SPRINT');
+    expect(islandHint({})).toContain('Shift');
+    expect(islandHint({ pad: true })).toContain('sprint');
+    expect(islandHint({ oneHand: true })).toContain('past the ring');
+    expect(islandHint({ jumper: true, touch: true })).toContain('push up');
+    const s = newCoach(true);
+    const f = { moved: 0, plankton: 0, fish: 0, bites: 0, level: 5, stomach: 0, hunted: false, touch: true, pad: false, nearIsland: true };
+    expect(stepCoach(s, f, 0.25).text).toBe(islandHint(f));
+    expect(s.tipsSeen).toContain('island');
+    // Seen once: not again after it fades.
+    stepCoach(s, f, 10);
+    expect(stepCoach(s, f, 0.25).text).toBe('');
+  });
+});

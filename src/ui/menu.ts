@@ -710,6 +710,11 @@ export function initMenu(game: Phaser.Game): void {
         <li>When your stomach is over 75% full, stay still to digest. Digesting heals you, then turns food into growth.</li>
         <li>Don't let your stomach run empty, or you starve.</li>
       </ul>
+      <h4>Islands</h4>
+      <ul>
+        <li>Swim up beside an island and sprint out of the water (${touch ? '<b>SPRINT</b>' : '<b>Shift</b>'}) to jump onto it. Land creatures just push up. On land, push up to hop up a step.</li>
+        <li>Sea creatures dry out on land after ${BALANCE.land.drySafeSeconds} seconds: get back in the water in time.</li>
+      </ul>
       <h4>Saving</h4>
       <ul>
         <li>Your run saves by itself every few seconds, when you level up, pause, or switch apps. Tap <b>CONTINUE</b> on the home screen to pick it up.</li>

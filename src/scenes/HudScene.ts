@@ -675,7 +675,7 @@ export class HudScene extends Phaser.Scene {
     this.coachT = 0;
     const r = stepCoach(this.coach, {
       moved: this.coachMoved, plankton: g.stats.plankton, fish: g.stats.fish, bites: g.playerBites, level: p.level,
-      stomach: g.stomach.ratio, hunted: g.playerHunted, touch: this.sys.game.device.input.touch, pad: pads.inUse, oneHand: this.oneHand, land: !!g.landHero && !g.landHero.amphibious, inWater: g.landState === 'water',
+      stomach: g.stomach.ratio, hunted: g.playerHunted, touch: this.sys.game.device.input.touch, pad: pads.inUse, oneHand: this.oneHand, land: !!g.landHero && !g.landHero.amphibious, inWater: g.landState === 'water', nearIsland: g.nearIsland, jumper: !!g.landHero,
     }, dt);
     if (r.finished) updateCoachProfile({ done: true });
     if (r.tipSeen) updateCoachProfile({ tipsSeen: [...coachProfile().tipsSeen, r.tipSeen] });

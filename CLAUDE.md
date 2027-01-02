@@ -397,6 +397,22 @@ Giant Octopus at 21, when their regions open. E2E: `tests/e2e/gates.mjs`; unit: 
 
 ## Leaping and land (`GameScene` "Land" section, `balance.json` "land")
 - Sprint upward through the surface to leap (`checkLeap`: sprinting, near the surface, rising faster than `jumpSpeed`). No extra button.
+- **The island jump (Jan 1, 2027, v0.99; Rhopers: "going into the islands is very hard")**. The old leap was its upward speed
+  x 1.25, at most `maxJumpSpeed` 560 under `gravity` 1300 (about 120 px), and a bigger body starts it deeper (its feet are low
+  when its head breaks the surface): a flight simulation of the real islands (`tests/islandJump.test.ts`) got onto the island
+  in about 1 leap in 10 (666 of 6528), almost never for an adult, whose feet barely reached the waterline while every island's
+  first step is a block above it. Now `checkLeap` asks `islandJump` (`src/systems/islandJump.ts`, pure): within
+  `land.assist.range` px of an island side (pushing toward it, or straight up: the nearest side), the leap is aimed so the feet
+  clear the first step above the water by `clearance` and land on it (the first column whose top is above the water, up to 3
+  blocks in; at most `maxSpeed`). A sea hero still needs sprint, but only `minRise` px/s of rise and a push up of `minUp` (a
+  slanted approach works); land heroes jump with up as before, aimed the same way, and may go faster sideways than
+  `airSpeedMax` during the jump. While `GameScene.leap` runs, a bump against a lower step keeps the sideways throw (it went to
+  0 and the hero fell back), and the ledge grab looks toward the island (`ledgeGrabAt`, moved to islandJump.ts; a straight-up
+  throw used to look right, away from an island on its left). The simulation now lands 5780 of 5780 (4 heroes x 4 sizes x
+  every island side x near and far x straight and slanted). Also: a sea hero on land hops with a fresh push up (no sprint),
+  `crawlSpeed` 90 -> 120, `drySafeSeconds` 5 -> 8, the coach's one-time `island` tip (`islandHint`, `GameScene.nearIsland`),
+  and an Islands part in How to play. E2E: `island_jump.mjs` (shard "heroes 1"; real keys for 5 creatures on 6 islands, the
+  no-sprint hop, the tip, and a phone held upright with one-hand touches; screenshots `island_*.png`).
 - `landState` is 'water', 'air' or 'land'. `updateOutOfWater` applies gravity, lands on islands, crawls and hops. `collideTerrain` skips the player out of the water.
 - **Islands built from blocks (v0.71, Nov 30; `src/systems/tileIslands.ts`, pure; `tests/tileIslands.test.ts`)**. The Nov 27
   smooth islands (one profile per island + a sandbank ceiling line) still let creatures get up them, so all 48 were removed with

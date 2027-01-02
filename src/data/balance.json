@@ -3133,16 +3133,24 @@
     ]
   },
   "land": {
-    "_comment": "Leaving the water: sprint up through the surface faster than jumpSpeed to leap out. Gravity pulls you down; land on an island (sand hump, mangrove mud, iceberg) and crawl left/right; swim up + sprint to hop. Out of the water you dry out: after drySafeSeconds you lose dryDamagePerSecond of max health each second.",
+    "_comment": "Leaving the water: sprint up through the surface faster than jumpSpeed to leap out. Gravity pulls you down; land on an island (sand hump, mangrove mud, iceberg) and crawl left/right; push up (or up + sprint) to hop. Next to an island the leap is aimed onto it (`assist`). Jan 1, 2027: crawlSpeed 90 -> 120, drySafeSeconds 5 -> 8 (getting onto the islands was very hard). Out of the water you dry out: after drySafeSeconds you lose dryDamagePerSecond of max health each second.",
     "jumpSpeed": 230,
     "maxJumpSpeed": 560,
     "gravity": 1300,
-    "crawlSpeed": 90,
+    "crawlSpeed": 120,
     "hopSpeed": 420,
-    "drySafeSeconds": 5,
+    "drySafeSeconds": 8,
     "dryDamagePerSecond": 0.06,
     "maxAirSeconds": 6,
-    "ledgeGrab": 60
+    "ledgeGrab": 60,
+    "assist": {
+      "_comment": "The island jump (Jan 1, 2027; Rhopers: going onto the islands was very hard). Sprinting up out of the water within `range` px of an island's side (pushing toward it or straight up) throws you just high enough (feet `clearance` px over its first step) and far enough to land on it, at most `maxSpeed` px/s. A sea hero must be rising at least `minRise` px/s and pushing up at least `minUp`. Land heroes get the same aim when they jump out.",
+      "range": 240,
+      "clearance": 26,
+      "maxSpeed": 900,
+      "minRise": 60,
+      "minUp": 0.25
+    }
   },
   "regionTwists": {
     "_comment": "Each region plays a little differently (src/systems/regionTwists.ts). 1 = no change. vision: how far every fish sees; food: plankton amount; hunger and speed: the player's; ventHeal: warm vent healing; ventWarms: resting by a vent cancels the hunger and speed twist. current: px/s pushing everything east (Sargasso Drift). dark: darkness around the player day and night, plankton glows (Trench, 0 to 1). bigSlow: speed of creatures above juvenile size there (Kelp Forest).",
