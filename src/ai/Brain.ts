@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { BALANCE, type Difficulty } from '../data';
 import type { Fish, SwimIntent } from '../entities/Fish';
 import type { FoodField, FoodItem } from '../entities/Food';
+import { mayEat, sparesOwnKind } from '../systems/diet';
 
 /** Anything that swims in the world: the player or an AI fish. */
 export interface Creature {
@@ -150,6 +151,8 @@ export class Brain {
   /** Is `c` dangerous to this fish? Swallowers always; big aggressive biters too. */
   private isThreat(c: Creature): boolean {
     const me = this.fish;
+    // Its own kind never eats it (unless cannibal), so a bigger one of the same species is no reason to flee.
+    if (!c.isPlayer && sparesOwnKind(c.fish.species, me.species)) return false;
     if (c.fish.canSwallow(me.size)) return true;
     const aggressive = c.isPlayer || c.fish.species.behavior.aggression >= BALANCE.combat.aiBiteMinAggression;
     return aggressive && c.fish.rank >= me.rank * BALANCE.combat.threatSizeRatio;
@@ -289,10 +292,8 @@ export class Brain {
 
   private dietAllows(c: Creature): boolean {
     // Friends (turtles) are never hunted; a diet can also name one species (the turtle eats the man o' war).
-    if (c.fish.species.friendly) return false;
-    if (this.desperate) return true;
-    const diet = this.fish.species.diet;
-    return diet.includes(`tier${c.fish.species.tier}`) || diet.includes(c.fish.species.id);
+    // Nobody eats its own kind, even starving, except a species marked `cannibal` (src/systems/diet.ts).
+    return mayEat(this.fish.species, c.fish.species, this.desperate);
   }
 
   private nearestFood(range: number): FoodItem | null {

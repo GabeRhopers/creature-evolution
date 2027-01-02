@@ -1002,6 +1002,7 @@
     "turnSpeed": 3.6,
     "devourRatio": 0.55,
     "xpValue": 320,
+    "cannibal": true,
     "diet": [
       "tier1",
       "tier2",

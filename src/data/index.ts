@@ -95,6 +95,8 @@ export interface Species {
   camo?: boolean;
   /** A friend (green sea turtle): the player can't eat or bite it, and no fish hunts it. */
   friendly?: boolean;
+  /** Eats its own kind (Jan 2, 2027: only the giant octopus, which really does). Every other species leaves its own kind alone. */
+  cannibal?: boolean;
   /** Bioluminescent (Twilight Trench): a soft glow of this color on its body, brighter in the dark. */
   glow?: string;
   /** Vampire squid: scared by the player, it puffs a glowing cloud that blinds you for this many seconds. */

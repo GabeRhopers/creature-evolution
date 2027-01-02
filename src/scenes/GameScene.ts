@@ -45,6 +45,7 @@ import { stageIndex } from '../systems/growth';
 import { playerTwist, twistFor, type RegionTwist } from '../systems/regionTwists';
 import { earlyHelpMods, offerPerks, perkById, perkMods, perksOwed } from '../systems/perks';
 import { noteError } from '../ui/safety';
+import { deathRemainsOf } from '../systems/remains';
 
 /** `?bot=1`: an automated playtester drives the player and metrics are recorded. */
 export const BOT_MODE = new URLSearchParams(window.location.search).has('bot');
@@ -2345,8 +2346,12 @@ export class GameScene extends Phaser.Scene implements AIWorld {
       return;
     }
     // The player (and other animated species) sink belly-up, greyed out, in their current look.
+    // So does any creature wearing a pixel look with no skeleton drawn (the man o' war, a jelly with no bones; the
+    // vampire squid, green turtle, sea otter): the old fallback put the 128 px Kenney fish skeleton at the pixel
+    // look's scale, a huge smooth bone (Jan 2, 2027). `deathRemainsOf` (src/systems/remains.ts) picks the kind.
     const rest = t.species.art?.frames?.rest;
-    if (rest || t === this.player || t.species.upright) {
+    const kind = deathRemainsOf({ deadFrame: t.deadFrame, pixelLook: t.texture.key !== ATLAS, rest: !!rest, player: t === this.player, upright: !!t.species.upright });
+    if (kind === 'body') {
       const body = this.add.image(t.x, t.y, t.texture.key, t.frame.name).setScale(t.scaleX).setFlipY(!t.flipY).setRotation(t.rotation).setTint(0x7a8a7a).setDepth(3);
       this.tweens.add({ targets: body, y: Math.min(t.y + 400, this.terrain.groundAt(t.x) + 10), alpha: 0, duration: 6000, ease: 'Sine.easeIn', onComplete: () => body.destroy() });
       return;
